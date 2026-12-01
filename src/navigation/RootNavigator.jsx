@@ -1,0 +1,158 @@
+import React from 'react';
+import { View, StyleSheet, Platform } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { NavigationContainer } from '@react-navigation/native';
+import {
+  Home,
+  ShoppingCart,
+  Package,
+  Clock,
+  Settings as SettingsIcon,
+} from 'lucide-react-native';
+import { colors, typography, radii, spacing } from '../theme';
+
+import { HomeScreen } from '../screens/HomeScreen';
+import { BillingScreen } from '../screens/BillingScreen';
+import { ProductsScreen } from '../screens/ProductsScreen';
+import { HistoryScreen } from '../screens/HistoryScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { BackupRestoreScreen } from '../screens/BackupRestoreScreen';
+
+const Tab = createBottomTabNavigator();
+const SettingsStack = createNativeStackNavigator();
+
+const SettingsStackNavigator = () => {
+  return (
+    <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
+      <SettingsStack.Screen name="SettingsMain" component={SettingsScreen} />
+      <SettingsStack.Screen
+        name="BackupRestore"
+        component={BackupRestoreScreen}
+        options={{
+          headerShown: true,
+          title: 'Excel Backup & Restore',
+          headerTintColor: colors.primary,
+          headerTitleStyle: { ...typography.h3, color: colors.text },
+          headerStyle: { backgroundColor: colors.surface },
+        }}
+      />
+    </SettingsStack.Navigator>
+  );
+};
+
+export const RootNavigator = () => {
+  return (
+    <NavigationContainer>
+      <Tab.Navigator
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.textSecondary,
+          tabBarStyle: styles.tabBar,
+          tabBarLabelStyle: styles.tabBarLabel,
+          tabBarItemStyle: styles.tabBarItem,
+        }}
+      >
+        <Tab.Screen
+          name="Home"
+          component={HomeScreen}
+          options={{
+            tabBarLabel: 'Home',
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+                <Home size={22} color={color} />
+              </View>
+            ),
+          }}
+        />
+
+        <Tab.Screen
+          name="Billing"
+          component={BillingScreen}
+          options={{
+            tabBarLabel: 'Billing',
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+                <ShoppingCart size={22} color={color} />
+              </View>
+            ),
+          }}
+        />
+
+        <Tab.Screen
+          name="Products"
+          component={ProductsScreen}
+          options={{
+            tabBarLabel: 'Products',
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+                <Package size={22} color={color} />
+              </View>
+            ),
+          }}
+        />
+
+        <Tab.Screen
+          name="History"
+          component={HistoryScreen}
+          options={{
+            tabBarLabel: 'History',
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+                <Clock size={22} color={color} />
+              </View>
+            ),
+          }}
+        />
+
+        <Tab.Screen
+          name="Settings"
+          component={SettingsStackNavigator}
+          options={{
+            tabBarLabel: 'Settings',
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+                <SettingsIcon size={22} color={color} />
+              </View>
+            ),
+          }}
+        />
+      </Tab.Navigator>
+    </NavigationContainer>
+  );
+};
+
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+    height: Platform.OS === 'ios' ? 86 : 64,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+    paddingTop: 8,
+    elevation: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+  },
+  tabBarLabel: {
+    ...typography.captionBold,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  tabBarItem: {
+    paddingVertical: 2,
+  },
+  tabIconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 38,
+    height: 28,
+    borderRadius: radii.sm,
+  },
+  tabIconActive: {
+    backgroundColor: colors.primarySubtle,
+  },
+});
