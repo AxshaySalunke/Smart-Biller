@@ -19,12 +19,17 @@ import {
   Trash2,
   Tag,
   ArrowRight,
+  CirclePause,
+  Play,
+  Clock,
+  ChevronRight,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
-import { Button, Input, Card } from '../components/common';
+import { Button, Input, Card, Modal } from '../components/common';
 import { productService } from '../services/productService';
 import { billingService } from '../services/billingService';
 import { settingsService } from '../services/settingsService';
+import { pausedBillsService, PAUSED_BILLS_CHANGED_EVENT } from '../services/pausedBillsService';
 import {
   normalizeUnit,
   isPieceUnit,
@@ -69,8 +74,21 @@ export const BillingScreen = ({ route, navigation }) => {
   const [manualSuggestions, setManualSuggestions] = useState([]);
   const [selectedManualProduct, setSelectedManualProduct] = useState(null);
 
+  // Paused Bills State
+  const [pausedBills, setPausedBills] = useState([]);
+  const [pausedModalVisible, setPausedModalVisible] = useState(false);
+
   // Settings
   const [billingSettings, setBillingSettings] = useState({});
+
+  const loadPausedBills = useCallback(async () => {
+    try {
+      const list = await pausedBillsService.getPausedBills();
+      setPausedBills(list);
+    } catch (err) {
+      console.warn('Failed to load paused bills:', err);
+    }
+  }, []);
 
   const loadSettings = useCallback(async () => {
     const settings = await settingsService.getBillingSettings();
@@ -82,7 +100,18 @@ export const BillingScreen = ({ route, navigation }) => {
 
   useEffect(() => {
     loadSettings();
-  }, [loadSettings]);
+    loadPausedBills();
+    const sub = DeviceEventEmitter.addListener(PAUSED_BILLS_CHANGED_EVENT, list => {
+      if (Array.isArray(list)) {
+        setPausedBills(
+          [...list].sort((a, b) => (Number(b.pausedAt) || 0) - (Number(a.pausedAt) || 0))
+        );
+      } else {
+        loadPausedBills();
+      }
+    });
+    return () => sub.remove();
+  }, [loadSettings, loadPausedBills]);
 
   useEffect(() => {
     if (route.params?.openScanner) {
@@ -90,6 +119,14 @@ export const BillingScreen = ({ route, navigation }) => {
       navigation.setParams({ openScanner: undefined });
     }
   }, [route.params?.openScanner, navigation]);
+
+  useEffect(() => {
+    if (route.params?.openPausedBills) {
+      loadPausedBills();
+      setPausedModalVisible(true);
+      navigation.setParams({ openPausedBills: undefined });
+    }
+  }, [route.params?.openPausedBills, loadPausedBills, navigation]);
 
   // Product Search autocomplete
   useEffect(() => {
@@ -563,14 +600,8 @@ export const BillingScreen = ({ route, navigation }) => {
     ]);
   };
 
-  // Navigate to dedicated payment screen
-  const handleProceedToPayment = () => {
-    if (cart.length === 0) {
-      Alert.alert(t('billing.emptyCartTitle'), t('billing.emptyCartMsg'));
-      return;
-    }
-
-    const normalizedCart = cart.map(item => {
+  const normalizeCartItems = useCallback(items => {
+    return items.map(item => {
       const parsed = Number(item.quantityText);
       const validQty = !Number.isNaN(parsed) && parsed > 0 ? parsed : Number(item.quantity) || 1;
       const finalQty = isPieceUnit(item.unit || 'pcs')
@@ -582,6 +613,103 @@ export const BillingScreen = ({ route, navigation }) => {
         quantityText: String(finalQty),
       };
     });
+  }, []);
+
+  const handlePauseCurrentBill = async () => {
+    if (cart.length === 0) {
+      return;
+    }
+
+    const normalizedCart = normalizeCartItems(cart);
+    await pausedBillsService.pauseBill({
+      cart: normalizedCart,
+      billDiscount,
+      paymentMethod,
+      customer: {
+        name: customerName,
+        phone: customerPhone,
+        address: customerAddress,
+      },
+      totalAmount: billSummary.finalAmount,
+    });
+    resetBillState();
+    Alert.alert(t('billing.billPausedNoticeTitle'), t('billing.billPausedNoticeMsg'));
+  };
+
+  const applyResumedBill = pausedBill => {
+    if (!pausedBill) {
+      return;
+    }
+    setCart(normalizeCartItems(pausedBill.cart || []));
+    setBillDiscount(String(pausedBill.billDiscount || '0'));
+    setPaymentMethod(pausedBill.paymentMethod || billingSettings.defaultPaymentMethod || 'cash');
+    setCustomerName(pausedBill.customer?.name || '');
+    setCustomerPhone(pausedBill.customer?.phone || '');
+    setCustomerAddress(pausedBill.customer?.address || '');
+    setShowManualForm(false);
+    setSearchQuery('');
+    setSearchResults([]);
+  };
+
+  const handleResumePausedBill = async pausedBill => {
+    if (!pausedBill) {
+      return;
+    }
+
+    const performResume = async pauseActiveFirst => {
+      if (pauseActiveFirst && cart.length > 0) {
+        await pausedBillsService.pauseBill({
+          cart: normalizeCartItems(cart),
+          billDiscount,
+          paymentMethod,
+          customer: {
+            name: customerName,
+            phone: customerPhone,
+            address: customerAddress,
+          },
+          totalAmount: billSummary.finalAmount,
+        });
+      }
+      const resumed = await pausedBillsService.resumePausedBill(pausedBill.id);
+      if (resumed) {
+        applyResumedBill(resumed);
+      }
+      setPausedModalVisible(false);
+    };
+
+    if (cart.length > 0) {
+      Alert.alert(t('billing.pauseCurrentTitle'), t('billing.pauseCurrentMsg'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('billing.pauseCurrentAndResume'),
+          onPress: () => performResume(true),
+        },
+      ]);
+      return;
+    }
+
+    await performResume(false);
+  };
+
+  const handleDiscardPausedBill = pausedBill => {
+    Alert.alert(t('billing.discardPausedTitle'), t('billing.discardPausedMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('billing.discardBtn'),
+        style: 'destructive',
+        onPress: () => pausedBillsService.removePausedBill(pausedBill.id),
+      },
+    ]);
+  };
+
+  // Navigate to dedicated payment screen
+  const handleProceedToPayment = () => {
+    if (cart.length === 0) {
+      Alert.alert(t('billing.emptyCartTitle'), t('billing.emptyCartMsg'));
+      return;
+    }
+
+    const normalizedCart = normalizeCartItems(cart);
 
     navigation.navigate('Payment', {
       cart: normalizedCart,
@@ -663,6 +791,28 @@ export const BillingScreen = ({ route, navigation }) => {
             <Text style={styles.scannerButtonText}>{t('billing.scanProduct')}</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Paused Bills Banner */}
+        {pausedBills.length > 0 && (
+          <TouchableOpacity
+            style={styles.pausedBanner}
+            activeOpacity={0.85}
+            onPress={() => setPausedModalVisible(true)}
+          >
+            <View style={styles.pausedBannerLeft}>
+              <CirclePause size={18} color="#B45309" />
+              <Text style={styles.pausedBannerText}>
+                {pausedBills.length === 1
+                  ? t('billing.pausedBannerSingle')
+                  : t('billing.pausedBannerPlural', { count: pausedBills.length })}
+              </Text>
+            </View>
+            <View style={styles.pausedBannerAction}>
+              <Text style={styles.pausedBannerActionText}>{t('billing.resumeAction')}</Text>
+              <ChevronRight size={15} color="#B45309" />
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Cart Item List */}
         <ScrollView
@@ -980,11 +1130,22 @@ export const BillingScreen = ({ route, navigation }) => {
               )}
             </View>
 
+            <View style={styles.grandTotalRow}>
+              <Text style={styles.grandTotalSub}>{t('billing.totalPayable')}</Text>
+              <Text style={styles.grandTotalText}>₹{billSummary.finalAmount.toFixed(2)}</Text>
+            </View>
+
             <View style={styles.checkoutActionRow}>
-              <View style={styles.grandTotalContainer}>
-                <Text style={styles.grandTotalSub}>{t('billing.totalPayable')}</Text>
-                <Text style={styles.grandTotalText}>₹{billSummary.finalAmount.toFixed(2)}</Text>
-              </View>
+              <TouchableOpacity
+                style={styles.pauseBillButton}
+                onPress={handlePauseCurrentBill}
+                activeOpacity={0.8}
+              >
+                <CirclePause size={18} color="#B45309" />
+                <Text style={styles.pauseBillButtonText} numberOfLines={1}>
+                  {t('billing.pauseBill')}
+                </Text>
+              </TouchableOpacity>
 
               <Button
                 title={t('billing.proceedToPayment')}
@@ -997,6 +1158,80 @@ export const BillingScreen = ({ route, navigation }) => {
             </View>
           </View>
         )}
+
+        {/* Paused Bills Modal */}
+        <Modal
+          visible={pausedModalVisible}
+          onClose={() => setPausedModalVisible(false)}
+          title={t('billing.pausedModalTitle')}
+          subtitle={t('billing.pausedModalSub')}
+        >
+          <View>
+            {pausedBills.map(paused => {
+              const firstNames = (paused.cart || [])
+                .slice(0, 2)
+                .map(i => i.name)
+                .filter(Boolean)
+                .join(', ');
+              const extraCount = Math.max(0, (paused.cart || []).length - 2);
+              const itemsPreview =
+                extraCount > 0
+                  ? `${firstNames} ${t('billing.pausedItemsMore', { count: extraCount })}`
+                  : firstNames;
+              const timeStr = paused.pausedAt
+                ? new Date(paused.pausedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '';
+
+              return (
+                <View key={paused.id} style={styles.pausedItemCard}>
+                  <View style={styles.pausedItemHeader}>
+                    <View style={styles.pausedItemTitleWrap}>
+                      <Text style={styles.pausedCustomerName} numberOfLines={1}>
+                        {paused.customer?.name ? paused.customer.name : t('home.walkInCustomer')}
+                      </Text>
+                      <View style={styles.pausedTimeRow}>
+                        <Clock size={12} color={colors.textSecondary} />
+                        <Text style={styles.pausedTimeText}>
+                          {timeStr} • {paused.itemCount}{' '}
+                          {paused.itemCount === 1 ? t('common.item') : t('common.items')}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.pausedAmountText}>
+                      ₹{Number(paused.totalAmount || 0).toFixed(2)}
+                    </Text>
+                  </View>
+
+                  {itemsPreview ? (
+                    <Text style={styles.pausedItemsPreview} numberOfLines={1}>
+                      {itemsPreview}
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.pausedCardActions}>
+                    <TouchableOpacity
+                      style={styles.discardPausedBtn}
+                      onPress={() => handleDiscardPausedBill(paused)}
+                    >
+                      <Trash2 size={16} color={colors.danger} />
+                    </TouchableOpacity>
+                    <Button
+                      title={t('billing.resumeBtn')}
+                      onPress={() => handleResumePausedBill(paused)}
+                      variant="primary"
+                      size="sm"
+                      icon={<Play size={14} color={colors.textInverse} />}
+                      style={styles.resumePausedBtn}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </Modal>
 
         {/* Scanner Modal */}
         <ScannerModal
@@ -1430,23 +1665,137 @@ const styles = StyleSheet.create({
   checkoutActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  grandTotalContainer: {
-    flex: 1,
+  grandTotalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
   },
   grandTotalSub: {
     ...typography.captionBold,
     color: colors.textSecondary,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.5,
   },
   grandTotalText: {
     ...typography.priceLarge,
     color: colors.primary,
-    fontSize: 24,
+    fontSize: 22,
+  },
+  pauseBillButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF7E6',
+    borderWidth: 1,
+    borderColor: '#FDE6A8',
+    borderRadius: radii.md,
+    height: 48,
+    paddingHorizontal: spacing.md,
+    marginRight: spacing.sm,
+  },
+  pauseBillButtonText: {
+    ...typography.bodyBold,
+    color: '#B45309',
+    fontSize: 14,
+    marginLeft: 6,
   },
   completeBillButton: {
-    minWidth: 160,
+    flex: 1,
+  },
+  pausedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FEF9E7',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FDE6A8',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+  },
+  pausedBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  pausedBannerText: {
+    ...typography.captionBold,
+    color: '#92400E',
+    fontSize: 13,
+    marginLeft: spacing.sm,
+  },
+  pausedBannerAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  pausedBannerActionText: {
+    ...typography.captionBold,
+    color: '#B45309',
+    fontSize: 13,
+    marginRight: 2,
+  },
+  pausedItemCard: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm + 2,
+  },
+  pausedItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  pausedItemTitleWrap: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  pausedCustomerName: {
+    ...typography.bodyBold,
+    color: colors.text,
+    fontSize: 15,
+  },
+  pausedTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  pausedTimeText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginLeft: 4,
+  },
+  pausedAmountText: {
+    ...typography.bodyBold,
+    color: colors.primary,
+    fontSize: 16,
+  },
+  pausedItemsPreview: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  pausedCardActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+  },
+  discardPausedBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.sm,
+  },
+  resumePausedBtn: {
+    minWidth: 110,
   },
 });

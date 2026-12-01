@@ -21,11 +21,13 @@ import {
   Receipt,
   CheckCircle2,
   QrCode,
+  CirclePause,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Button, Input, Card, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { settingsService } from '../services/settingsService';
+import { pausedBillsService } from '../services/pausedBillsService';
 import { BillSuccessModal } from './BillSuccessModal';
 import { useTranslation } from '../i18n';
 
@@ -143,6 +145,35 @@ export const PaymentScreen = ({ route, navigation }) => {
     }
   };
 
+  const handlePauseBill = async () => {
+    if (!cart || cart.length === 0 || paymentCompleted) {
+      return;
+    }
+
+    await pausedBillsService.pauseBill({
+      cart,
+      billDiscount,
+      paymentMethod,
+      customer: {
+        name: customerName,
+        phone: customerPhone,
+        address: customerAddress,
+      },
+      totalAmount: billSummary.finalAmount,
+    });
+
+    Alert.alert(t('billing.billPausedNoticeTitle'), t('billing.billPausedNoticeMsg'), [
+      {
+        text: t('common.ok'),
+        onPress: () =>
+          navigation.navigate('MainTabs', {
+            screen: 'Billing',
+            params: { startNewBill: Date.now() },
+          }),
+      },
+    ]);
+  };
+
   const handleCloseSuccessModal = useCallback(() => {
     setSuccessModalVisible(false);
     setLastCreatedBill(null);
@@ -182,6 +213,17 @@ export const PaymentScreen = ({ route, navigation }) => {
               })}
             </Text>
           </View>
+
+          {cart.length > 0 && !paymentCompleted && (
+            <TouchableOpacity
+              style={styles.pauseHeaderBtn}
+              onPress={handlePauseBill}
+              activeOpacity={0.8}
+            >
+              <CirclePause size={16} color="#B45309" />
+              <Text style={styles.pauseHeaderBtnText}>{t('payment.pauseBill')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {cart.length === 0 ? (
@@ -433,6 +475,23 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  pauseHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF7E6',
+    borderWidth: 1,
+    borderColor: '#FDE6A8',
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    marginLeft: spacing.sm,
+  },
+  pauseHeaderBtnText: {
+    ...typography.captionBold,
+    color: '#B45309',
+    fontSize: 12,
+    marginLeft: 5,
   },
   emptyWrap: {
     flex: 1,

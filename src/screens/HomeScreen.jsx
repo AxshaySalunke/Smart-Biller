@@ -18,12 +18,14 @@ import {
   Receipt,
   ChevronRight,
   Sparkles,
+  CirclePause,
 } from 'lucide-react-native';
 import { colors, spacing, typography, radii, shadows } from '../theme';
 import { Card, Button, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { productService } from '../services/productService';
 import { settingsService } from '../services/settingsService';
+import { pausedBillsService } from '../services/pausedBillsService';
 import { useTranslation } from '../i18n';
 
 const formatRupeeAmount = value => {
@@ -40,6 +42,7 @@ export const HomeScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [shopName, setShopName] = useState('');
+  const [pausedBillsCount, setPausedBillsCount] = useState(0);
   const [stats, setStats] = useState({
     todaySales: 0,
     todayCount: 0,
@@ -56,11 +59,13 @@ export const HomeScreen = ({ navigation }) => {
 
   const loadDashboardData = useCallback(async () => {
     try {
-      const [dashStats, shopDetails] = await Promise.all([
+      const [dashStats, shopDetails, pausedList] = await Promise.all([
         billingService.getDashboardStats(),
         settingsService.getShopDetails(),
+        pausedBillsService.getPausedBills(),
       ]);
       setStats(dashStats);
+      setPausedBillsCount(pausedList.length);
       if (shopDetails && shopDetails.name) {
         setShopName(shopDetails.name);
       }
@@ -320,6 +325,28 @@ export const HomeScreen = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Paused Bills Banner */}
+        {pausedBillsCount > 0 ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.lowStockBanner}
+            onPress={() => navigation.navigate('Billing', { openPausedBills: Date.now() })}
+          >
+            <View style={styles.lowStockLeft}>
+              <CirclePause size={16} color="#B45309" style={styles.pausedBannerIcon} />
+              <Text style={styles.lowStockText} numberOfLines={1}>
+                {pausedBillsCount === 1
+                  ? t('billing.pausedBannerSingle')
+                  : t('billing.pausedBannerPlural', { count: pausedBillsCount })}
+              </Text>
+            </View>
+            <View style={styles.restockAction}>
+              <Text style={styles.restockText}>{t('billing.resumeAction')}</Text>
+              <ChevronRight size={14} color="#B45309" />
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         {/* Low Stock Banner */}
         {stats.lowStockCount > 0 ? (
@@ -714,6 +741,9 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: '#F59E0B',
+    marginRight: spacing.sm,
+  },
+  pausedBannerIcon: {
     marginRight: spacing.sm,
   },
   lowStockText: {
