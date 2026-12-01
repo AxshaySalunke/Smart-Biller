@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,13 +13,15 @@ import { Camera, CameraType } from 'react-native-camera-kit';
 import { X, Zap, ZapOff, Keyboard, Camera as CameraIcon } from 'lucide-react-native';
 import { colors, spacing, radii, typography } from '../theme';
 import { Button } from '../components/common';
+import { useTranslation } from '../i18n';
 
 export const ScannerModal = ({
   visible,
   onClose,
   onBarcodeScanned,
-  title = 'Scan Product QR / Barcode',
+  title,
 }) => {
+  const { t } = useTranslation();
   const [hasPermission, setHasPermission] = useState(false);
   const [torchMode, setTorchMode] = useState('off');
   const [manualMode, setManualMode] = useState(false);
@@ -27,22 +29,16 @@ export const ScannerModal = ({
   const lastScannedTime = useRef(0);
   const lastScannedCode = useRef('');
 
-  useEffect(() => {
-    if (visible) {
-      checkCameraPermission();
-    }
-  }, [visible]);
-
-  const checkCameraPermission = async () => {
+  const checkCameraPermission = useCallback(async () => {
     if (Platform.OS === 'android') {
       try {
         const granted = await PermissionsAndroid.request(
           PermissionsAndroid.PERMISSIONS.CAMERA,
           {
-            title: 'Camera Permission Needed',
-            message: 'Smart Billing requires camera access to scan product retail barcodes offline.',
-            buttonPositive: 'Allow',
-            buttonNegative: 'Cancel',
+            title: t('scanner.permTitle'),
+            message: t('scanner.permMessage'),
+            buttonPositive: t('scanner.allow'),
+            buttonNegative: t('common.cancel'),
           }
         );
         setHasPermission(granted === PermissionsAndroid.RESULTS.GRANTED);
@@ -53,7 +49,13 @@ export const ScannerModal = ({
     } else {
       setHasPermission(true);
     }
-  };
+  }, [t]);
+
+  useEffect(() => {
+    if (visible) {
+      checkCameraPermission();
+    }
+  }, [visible, checkCameraPermission]);
 
   const handleBarcodeRead = event => {
     const code = event.nativeEvent ? event.nativeEvent.codeStringValue : event.codeStringValue;
@@ -100,7 +102,7 @@ export const ScannerModal = ({
           <X size={24} color="#FFFFFF" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>{title}</Text>
+        <Text style={styles.headerTitle}>{title || t('scanner.defaultTitle')}</Text>
 
         <View style={styles.topRightActions}>
           <TouchableOpacity
@@ -122,17 +124,15 @@ export const ScannerModal = ({
       {/* Main Scanner View or Manual Input */}
       {manualMode ? (
         <View style={styles.manualContainer}>
-          <Text style={styles.manualTitle}>Enter Barcode Manually</Text>
-          <Text style={styles.manualSubtitle}>
-            Type the number printed below the barcode on the product packaging
-          </Text>
+          <Text style={styles.manualTitle}>{t('scanner.manualTitle')}</Text>
+          <Text style={styles.manualSubtitle}>{t('scanner.manualSubtitle')}</Text>
 
           <View style={styles.manualInputRow}>
             <TextInput
               style={styles.manualInput}
               value={manualBarcode}
               onChangeText={setManualBarcode}
-              placeholder="e.g. 8901030865412"
+              placeholder={t('scanner.manualPlaceholder')}
               placeholderTextColor="#9CA3AF"
               keyboardType="number-pad"
               autoFocus
@@ -141,7 +141,7 @@ export const ScannerModal = ({
           </View>
 
           <Button
-            title="Search / Add Barcode"
+            title={t('scanner.searchAddBarcode')}
             onPress={handleManualSubmit}
             variant="primary"
             size="lg"
@@ -151,18 +151,16 @@ export const ScannerModal = ({
       ) : !hasPermission ? (
         <View style={styles.permissionContainer}>
           <CameraIcon size={54} color="#9CA3AF" />
-          <Text style={styles.permissionTitle}>Camera Access Required</Text>
-          <Text style={styles.permissionDesc}>
-            To scan retail barcodes, please grant camera permission or use manual barcode entry.
-          </Text>
+          <Text style={styles.permissionTitle}>{t('scanner.cameraAccessTitle')}</Text>
+          <Text style={styles.permissionDesc}>{t('scanner.cameraAccessDesc')}</Text>
           <Button
-            title="Grant Camera Access"
+            title={t('scanner.grantCamera')}
             onPress={checkCameraPermission}
             variant="primary"
             style={{ marginBottom: spacing.md }}
           />
           <Button
-            title="Enter Barcode Manually"
+            title={t('scanner.enterManually')}
             onPress={() => setManualMode(true)}
             variant="secondary"
           />
@@ -192,9 +190,7 @@ export const ScannerModal = ({
               <View style={styles.unfocusedContainer} />
             </View>
             <View style={styles.unfocusedContainer}>
-              <Text style={styles.instructionText}>
-                Align barcode within frame to scan automatically
-              </Text>
+              <Text style={styles.instructionText}>{t('scanner.alignInstruction')}</Text>
             </View>
           </View>
         </View>

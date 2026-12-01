@@ -3,6 +3,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { SplashScreen } from './src/components/common';
+import { LanguageProvider } from './src/i18n';
 import { colors } from './src/theme';
 
 export default function App() {
@@ -10,13 +11,15 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor={showSplash ? '#FFFFFF' : colors.surface}
-        translucent={false}
-      />
-      <RootNavigator />
-      {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
+      <LanguageProvider>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={showSplash ? '#FFFFFF' : colors.surface}
+          translucent={false}
+        />
+        <RootNavigator />
+        {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

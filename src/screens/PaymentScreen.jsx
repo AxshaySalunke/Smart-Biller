@@ -27,15 +27,17 @@ import { Button, Input, Card, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { settingsService } from '../services/settingsService';
 import { BillSuccessModal } from './BillSuccessModal';
+import { useTranslation } from '../i18n';
 
 const PAYMENT_METHODS = [
-  { id: 'cash', label: 'Cash', icon: Banknote },
-  { id: 'upi', label: 'UPI', icon: Smartphone },
-  { id: 'card', label: 'Card', icon: CreditCard },
-  { id: 'other', label: 'Other', icon: Layers },
+  { id: 'cash', icon: Banknote },
+  { id: 'upi', icon: Smartphone },
+  { id: 'card', icon: CreditCard },
+  { id: 'other', icon: Layers },
 ];
 
 export const PaymentScreen = ({ route, navigation }) => {
+  const { t, translatePaymentMethod } = useTranslation();
   const {
     cart = [],
     initialBillDiscount = '0',
@@ -78,8 +80,8 @@ export const PaymentScreen = ({ route, navigation }) => {
   }, [cart, billDiscount]);
 
   const selectedMethodLabel = useMemo(() => {
-    return PAYMENT_METHODS.find(m => m.id === paymentMethod)?.label || 'Cash';
-  }, [paymentMethod]);
+    return translatePaymentMethod(paymentMethod || 'cash');
+  }, [paymentMethod, translatePaymentMethod]);
 
   const handleGoBack = () => {
     if (paymentCompleted) {
@@ -110,7 +112,7 @@ export const PaymentScreen = ({ route, navigation }) => {
     }
 
     if (!cart || cart.length === 0) {
-      Alert.alert('Empty Cart', 'Please add products before completing payment.');
+      Alert.alert(t('payment.emptyCartAlertTitle'), t('payment.emptyCartAlertMsg'));
       return;
     }
 
@@ -135,7 +137,7 @@ export const PaymentScreen = ({ route, navigation }) => {
       setLastCreatedItems(billSummary.items);
       setSuccessModalVisible(true);
     } catch (err) {
-      Alert.alert('Payment Failed', err.message || 'Could not complete bill');
+      Alert.alert(t('payment.paymentFailedTitle'), err.message || t('payment.paymentFailedMsg'));
     } finally {
       setSubmitting(false);
     }
@@ -172,9 +174,12 @@ export const PaymentScreen = ({ route, navigation }) => {
           </TouchableOpacity>
 
           <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle}>Payment & Checkout</Text>
+            <Text style={styles.headerTitle}>{t('payment.title')}</Text>
             <Text style={styles.headerSubtitle}>
-              {cart.length} {cart.length === 1 ? 'item' : 'items'} in current bill
+              {t('payment.itemsInBillCount', {
+                count: cart.length,
+                unit: cart.length === 1 ? t('common.item') : t('common.items'),
+              })}
             </Text>
           </View>
         </View>
@@ -183,9 +188,9 @@ export const PaymentScreen = ({ route, navigation }) => {
           <View style={styles.emptyWrap}>
             <EmptyState
               icon={<Receipt size={36} color={colors.primary} />}
-              title="No Items in Bill"
-              description="Add products to your bill before proceeding to payment."
-              actionTitle="Back to Billing"
+              title={t('payment.emptyTitle')}
+              description={t('payment.emptyDesc')}
+              actionTitle={t('payment.backToBilling')}
               onAction={handleGoBack}
             />
           </View>
@@ -204,13 +209,13 @@ export const PaymentScreen = ({ route, navigation }) => {
               <Card style={styles.totalCard}>
                 <View style={styles.totalHeroRow}>
                   <View>
-                    <Text style={styles.totalHeroLabel}>TOTAL OF BILL</Text>
+                    <Text style={styles.totalHeroLabel}>{t('payment.totalOfBill')}</Text>
                     <Text style={styles.totalHeroAmount}>
                       ₹{billSummary.finalAmount.toFixed(2)}
                     </Text>
                   </View>
                   <Badge
-                    label={`${cart.length} ${cart.length === 1 ? 'item' : 'items'}`}
+                    label={`${cart.length} ${cart.length === 1 ? t('common.item') : t('common.items')}`}
                     variant="primary"
                     size="md"
                   />
@@ -219,13 +224,13 @@ export const PaymentScreen = ({ route, navigation }) => {
                 <View style={styles.divider} />
 
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>Subtotal</Text>
+                  <Text style={styles.summaryLabel}>{t('common.subtotal')}</Text>
                   <Text style={styles.summaryValue}>₹{billSummary.subtotal.toFixed(2)}</Text>
                 </View>
 
                 {billSummary.itemDiscountTotal > 0 && (
                   <View style={styles.summaryLine}>
-                    <Text style={styles.summaryLabel}>Item Discounts</Text>
+                    <Text style={styles.summaryLabel}>{t('common.itemDiscounts')}</Text>
                     <Text style={[styles.summaryValue, styles.discountText]}>
                       -₹{billSummary.itemDiscountTotal.toFixed(2)}
                     </Text>
@@ -234,7 +239,7 @@ export const PaymentScreen = ({ route, navigation }) => {
 
                 {billSummary.billDiscount > 0 && (
                   <View style={styles.summaryLine}>
-                    <Text style={styles.summaryLabel}>Bill Discount</Text>
+                    <Text style={styles.summaryLabel}>{t('common.billDiscount')}</Text>
                     <Text style={[styles.summaryValue, styles.discountText]}>
                       -₹{billSummary.billDiscount.toFixed(2)}
                     </Text>
@@ -243,14 +248,14 @@ export const PaymentScreen = ({ route, navigation }) => {
 
                 {billSummary.taxTotal > 0 && (
                   <View style={styles.summaryLine}>
-                    <Text style={styles.summaryLabel}>GST / Tax</Text>
+                    <Text style={styles.summaryLabel}>{t('common.gstTax')}</Text>
                     <Text style={styles.summaryValue}>+₹{billSummary.taxTotal.toFixed(2)}</Text>
                   </View>
                 )}
 
                 {billingSettings.allowBillDiscount !== false && (
                   <View style={styles.billDiscountRow}>
-                    <Text style={styles.billDiscountLabel}>Bill-Level Discount (₹)</Text>
+                    <Text style={styles.billDiscountLabel}>{t('payment.billDiscountInputLabel')}</Text>
                     <Input
                       placeholder="0"
                       value={billDiscount}
@@ -266,8 +271,8 @@ export const PaymentScreen = ({ route, navigation }) => {
 
               {/* Payment Method Card */}
               <Card style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>Payment Method</Text>
-                <Text style={styles.sectionSubtitle}>Choose how the customer is paying</Text>
+                <Text style={styles.sectionTitle}>{t('payment.paymentMethodTitle')}</Text>
+                <Text style={styles.sectionSubtitle}>{t('payment.paymentMethodSub')}</Text>
 
                 <View style={styles.paymentMethodsGrid}>
                   {PAYMENT_METHODS.map(m => {
@@ -300,7 +305,7 @@ export const PaymentScreen = ({ route, navigation }) => {
                             isSelected && styles.paymentMethodTextActive,
                           ]}
                         >
-                          {m.label}
+                          {translatePaymentMethod(m.id)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -310,9 +315,7 @@ export const PaymentScreen = ({ route, navigation }) => {
                 {paymentMethod === 'upi' && (
                   <View style={styles.upiNotice}>
                     <QrCode size={16} color={colors.primaryHover} />
-                    <Text style={styles.upiNoticeText}>
-                      Dynamic UPI QR code will appear on the receipt popup after payment completion.
-                    </Text>
+                    <Text style={styles.upiNoticeText}>{t('payment.upiNotice')}</Text>
                   </View>
                 )}
               </Card>
@@ -324,29 +327,29 @@ export const PaymentScreen = ({ route, navigation }) => {
                     <User size={16} color={colors.primary} />
                   </View>
                   <View style={styles.flex}>
-                    <Text style={styles.sectionTitle}>Customer Details</Text>
-                    <Text style={styles.sectionSubtitle}>Optional — printed on invoice & PDF</Text>
+                    <Text style={styles.sectionTitle}>{t('payment.customerDetailsTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('payment.customerDetailsSub')}</Text>
                   </View>
                 </View>
 
                 <Input
-                  label="Customer Name"
+                  label={t('payment.customerNameLabel')}
                   value={customerName}
                   onChangeText={setCustomerName}
-                  placeholder="e.g. Ramesh Kumar"
+                  placeholder={t('payment.customerNamePlaceholder')}
                 />
                 <Input
-                  label="Mobile Phone"
+                  label={t('payment.mobilePhoneLabel')}
                   value={customerPhone}
                   onChangeText={setCustomerPhone}
-                  placeholder="e.g. 9876543210"
+                  placeholder={t('payment.mobilePhonePlaceholder')}
                   keyboardType="phone-pad"
                 />
                 <Input
-                  label="Address"
+                  label={t('payment.addressLabel')}
                   value={customerAddress}
                   onChangeText={setCustomerAddress}
-                  placeholder="e.g. Flat 102, City"
+                  placeholder={t('payment.addressPlaceholder')}
                   containerStyle={styles.lastInput}
                 />
               </Card>
@@ -356,7 +359,7 @@ export const PaymentScreen = ({ route, navigation }) => {
             <View style={[styles.bottomBar, shadows.modal]}>
               <View style={styles.bottomTotalWrap}>
                 <Text style={styles.bottomTotalSub}>
-                  PAY VIA {selectedMethodLabel.toUpperCase()}
+                  {t('payment.payVia', { method: selectedMethodLabel.toUpperCase() })}
                 </Text>
                 <Text style={styles.bottomTotalAmount}>
                   ₹{billSummary.finalAmount.toFixed(2)}
@@ -364,7 +367,7 @@ export const PaymentScreen = ({ route, navigation }) => {
               </View>
 
               <Button
-                title="Complete Bill"
+                title={t('payment.completeBill')}
                 onPress={handleCompletePayment}
                 variant="primary"
                 size="lg"

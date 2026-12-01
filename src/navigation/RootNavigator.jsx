@@ -11,6 +11,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react-native';
 import { colors, typography, radii, spacing } from '../theme';
+import { useTranslation } from '../i18n';
 
 import { HomeScreen } from '../screens/HomeScreen';
 import { BillingScreen } from '../screens/BillingScreen';
@@ -27,6 +28,8 @@ const RootStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 
 const SettingsStackNavigator = () => {
+  const { t } = useTranslation();
+
   return (
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
       <SettingsStack.Screen name="SettingsMain" component={SettingsScreen} />
@@ -35,7 +38,7 @@ const SettingsStackNavigator = () => {
         component={BackupRestoreScreen}
         options={{
           headerShown: true,
-          title: 'Excel Backup & Restore',
+          title: t('tabs.backupRestoreTitle'),
           headerTintColor: colors.primary,
           headerTitleStyle: { ...typography.h3, color: colors.text },
           headerStyle: { backgroundColor: colors.surface },
@@ -46,6 +49,8 @@ const SettingsStackNavigator = () => {
 };
 
 const TabNavigator = () => {
+  const { t } = useTranslation();
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -61,7 +66,7 @@ const TabNavigator = () => {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarLabel: 'Home',
+          tabBarLabel: t('tabs.home'),
           tabBarIcon: ({ color, size, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
               <Home size={22} color={color} />
@@ -74,7 +79,7 @@ const TabNavigator = () => {
         name="Billing"
         component={BillingScreen}
         options={{
-          tabBarLabel: 'Billing',
+          tabBarLabel: t('tabs.billing'),
           tabBarIcon: ({ color, size, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
               <ShoppingCart size={22} color={color} />
@@ -87,7 +92,7 @@ const TabNavigator = () => {
         name="Products"
         component={ProductsScreen}
         options={{
-          tabBarLabel: 'Products',
+          tabBarLabel: t('tabs.products'),
           tabBarIcon: ({ color, size, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
               <Package size={22} color={color} />
@@ -100,7 +105,7 @@ const TabNavigator = () => {
         name="History"
         component={HistoryScreen}
         options={{
-          tabBarLabel: 'History',
+          tabBarLabel: t('tabs.history'),
           tabBarIcon: ({ color, size, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
               <Clock size={22} color={color} />
@@ -113,7 +118,7 @@ const TabNavigator = () => {
         name="Settings"
         component={SettingsStackNavigator}
         options={{
-          tabBarLabel: 'Settings',
+          tabBarLabel: t('tabs.settings'),
           tabBarIcon: ({ color, size, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
               <SettingsIcon size={22} color={color} />

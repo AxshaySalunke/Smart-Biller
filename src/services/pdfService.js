@@ -1,7 +1,7 @@
 import RNFS from 'react-native-fs';
 import Share from 'react-native-share';
 import QRCode from 'qrcode';
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules } from 'react-native';
 import { Q } from '@nozbe/watermelondb';
 import { database } from '../database';
 
@@ -640,13 +640,13 @@ class PdfService {
     });
   }
 
-  // Generate invoice PDF file in app cache directory using native Android PrintDocumentAdapter
+  // Generate invoice PDF file in app cache directory using native Print/PDF module
   async saveInvoicePdfFile({ bill, items, shopDetails, upiUri }) {
     const html = await this.buildInvoiceHtml({ bill, items, shopDetails, upiUri });
     const safeBillNum = String(bill?.billNumber || 'Invoice').replace(/[^a-zA-Z0-9._-]/g, '_');
     const filename = `${safeBillNum}.pdf`;
 
-    if (Platform.OS === 'android' && InvoicePrintModule && InvoicePrintModule.generatePdfFromHtml) {
+    if (InvoicePrintModule && InvoicePrintModule.generatePdfFromHtml) {
       const filePath = await InvoicePrintModule.generatePdfFromHtml(html, filename);
       return { filePath, filename, html, isPdf: true };
     }

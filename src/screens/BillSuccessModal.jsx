@@ -17,6 +17,7 @@ import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Modal, Button, Badge, Input } from '../components/common';
 import { pdfService } from '../services/pdfService';
 import { settingsService } from '../services/settingsService';
+import { useTranslation } from '../i18n';
 
 export const BillSuccessModal = ({
   visible,
@@ -25,6 +26,7 @@ export const BillSuccessModal = ({
   onClose,
   onStartNewBill,
 }) => {
+  const { t, translatePaymentMethod } = useTranslation();
   const [shopDetails, setShopDetails] = useState({});
   const [upiUri, setUpiUri] = useState(null);
   const [upiIdInput, setUpiIdInput] = useState('');
@@ -74,7 +76,7 @@ export const BillSuccessModal = ({
   const handleSaveUpiId = async () => {
     const trimmedUpi = upiIdInput.trim();
     if (!trimmedUpi || !trimmedUpi.includes('@') || /\s/.test(trimmedUpi)) {
-      setUpiError('Please enter a valid UPI ID (e.g. yourshop@upi)');
+      setUpiError(t('billSuccess.upiInvalid'));
       return;
     }
 
@@ -96,7 +98,7 @@ export const BillSuccessModal = ({
       });
       setUpiUri(uri);
     } catch (err) {
-      setUpiError(err.message || 'Failed to save UPI ID');
+      setUpiError(err.message || t('billSuccess.upiSaveFailed'));
     } finally {
       setSavingUpi(false);
     }
@@ -113,7 +115,7 @@ export const BillSuccessModal = ({
       });
     } catch (err) {
       console.error('Print failed:', err);
-      Alert.alert('Print Failed', err.message || 'Unable to print invoice.');
+      Alert.alert(t('billSuccess.printFailedTitle'), err.message || t('billSuccess.printFailedMsg'));
     } finally {
       setPrinting(false);
     }
@@ -134,7 +136,7 @@ export const BillSuccessModal = ({
       });
     } catch (err) {
       console.error('Share failed:', err);
-      Alert.alert('Share Failed', err.message || 'Unable to generate PDF invoice.');
+      Alert.alert(t('billSuccess.shareFailedTitle'), err.message || t('billSuccess.shareFailedMsg'));
     } finally {
       setSharing(false);
     }
@@ -144,12 +146,12 @@ export const BillSuccessModal = ({
     <Modal
       visible={visible}
       onClose={onClose}
-      title="Bill Completed Successfully"
-      subtitle="Saved permanently to offline database"
+      title={t('billSuccess.title')}
+      subtitle={t('billSuccess.subtitle')}
       footer={
         <View style={styles.footerRow}>
           <Button
-            title="Start New Bill"
+            title={t('billSuccess.startNewBill')}
             onPress={onStartNewBill}
             variant="primary"
             size="lg"
@@ -166,36 +168,37 @@ export const BillSuccessModal = ({
         </View>
 
         {/* Amount */}
-        <Text style={styles.grandTotalLabel}>TOTAL AMOUNT PAID</Text>
+        <Text style={styles.grandTotalLabel}>{t('billSuccess.totalAmountPaid')}</Text>
         <Text style={styles.grandTotalValue}>₹{Number(bill.finalAmount).toFixed(2)}</Text>
 
         {/* Bill Metadata Card */}
         <View style={styles.metaCard}>
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Invoice No.</Text>
+            <Text style={styles.metaLabel}>{t('billSuccess.invoiceNo')}</Text>
             <Text style={styles.metaValueBold}>{bill.billNumber}</Text>
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Payment Mode</Text>
+            <Text style={styles.metaLabel}>{t('billSuccess.paymentMode')}</Text>
             <Badge
-              label={(bill.paymentMethod || 'cash').toUpperCase()}
+              label={translatePaymentMethod(bill.paymentMethod || 'cash')}
               variant="success"
               size="sm"
             />
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Items Billed</Text>
+            <Text style={styles.metaLabel}>{t('billSuccess.itemsBilled')}</Text>
             <Text style={styles.metaValue}>
-              {items?.length === 1 ? '1 item' : `${items ? items.length : 0} items`}
+              {items ? items.length : 0}{' '}
+              {items?.length === 1 ? t('common.item') : t('common.items')}
             </Text>
           </View>
           {bill.customerName ? (
             <>
               <View style={styles.metaDivider} />
               <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>Customer</Text>
+                <Text style={styles.metaLabel}>{t('billSuccess.customer')}</Text>
                 <Text style={styles.metaValue}>{bill.customerName} {bill.customerPhone ? `(${bill.customerPhone})` : ''}</Text>
               </View>
             </>
@@ -206,9 +209,9 @@ export const BillSuccessModal = ({
         {isUpiPayment ? (
           upiUri ? (
             <View style={styles.qrContainer}>
-              <Text style={styles.qrHeader}>Customer UPI Payment QR</Text>
+              <Text style={styles.qrHeader}>{t('billSuccess.customerUpiQr')}</Text>
               <Text style={styles.qrSub}>
-                Scan with any UPI app to pay ₹{Number(bill.finalAmount).toFixed(2)}
+                {t('billSuccess.scanWithUpi', { amount: Number(bill.finalAmount).toFixed(2) })}
               </Text>
               <View style={styles.qrWrapper}>
                 <QRCode value={upiUri} size={150} />
@@ -219,10 +222,10 @@ export const BillSuccessModal = ({
             <View style={styles.upiSetupCard}>
               <View style={styles.upiSetupHeader}>
                 <QrCode size={18} color={colors.primary} />
-                <Text style={styles.upiSetupTitle}>Enter Merchant UPI ID for QR</Text>
+                <Text style={styles.upiSetupTitle}>{t('billSuccess.enterUpiTitle')}</Text>
               </View>
               <Text style={styles.upiSetupSub}>
-                Add your UPI ID once to show the ₹{Number(bill.finalAmount).toFixed(2)} payment QR code.
+                {t('billSuccess.enterUpiSub', { amount: Number(bill.finalAmount).toFixed(2) })}
               </Text>
               <Input
                 value={upiIdInput}
@@ -232,14 +235,14 @@ export const BillSuccessModal = ({
                     setUpiError('');
                   }
                 }}
-                placeholder="e.g. yourshop@upi"
+                placeholder={t('billSuccess.upiPlaceholder')}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 error={upiError}
                 containerStyle={styles.upiInputContainer}
               />
               <Button
-                title="Save & Generate QR"
+                title={t('billSuccess.saveGenerateQr')}
                 onPress={handleSaveUpiId}
                 variant="primary"
                 size="md"
@@ -252,7 +255,7 @@ export const BillSuccessModal = ({
         {/* Action Buttons: Print & Share */}
         <View style={styles.actionsRow}>
           <Button
-            title="Print Invoice"
+            title={t('billSuccess.printInvoice')}
             onPress={handlePrint}
             variant="secondary"
             size="md"
@@ -261,7 +264,7 @@ export const BillSuccessModal = ({
             style={styles.printBtn}
           />
           <Button
-            title="Share Receipt"
+            title={t('billSuccess.shareReceipt')}
             onPress={handleShare}
             variant="outline"
             size="md"

@@ -22,8 +22,10 @@ import { Card, Button, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { pdfService } from '../services/pdfService';
 import { settingsService } from '../services/settingsService';
+import { useTranslation } from '../i18n';
 
 export const BillDetailsScreen = ({ route, navigation }) => {
+  const { t, translateUnit, translatePaymentMethod } = useTranslation();
   const { billId } = route?.params || {};
 
   const [billData, setBillData] = useState(null);
@@ -95,7 +97,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
       });
     } catch (e) {
       console.error('Print error:', e);
-      Alert.alert('Print Failed', e.message || 'Unable to print invoice.');
+      Alert.alert(t('billDetails.printFailedTitle'), e.message || t('billDetails.printFailedMsg'));
     } finally {
       setPrinting(false);
     }
@@ -128,7 +130,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
       });
     } catch (e) {
       console.error('Share error:', e);
-      Alert.alert('Share Failed', e.message || 'Unable to generate PDF invoice.');
+      Alert.alert(t('billDetails.shareFailedTitle'), e.message || t('billDetails.shareFailedMsg'));
     } finally {
       setSharing(false);
     }
@@ -139,19 +141,19 @@ export const BillDetailsScreen = ({ route, navigation }) => {
       return;
     }
     Alert.alert(
-      'Cancel Bill',
-      `Are you sure you want to cancel bill ${bill.billNumber}? Sold quantities will be restored to product inventory.`,
+      t('billDetails.cancelTitle'),
+      t('billDetails.cancelMsg', { billNumber: bill.billNumber }),
       [
-        { text: 'Back', style: 'cancel' },
+        { text: t('common.back'), style: 'cancel' },
         {
-          text: 'Confirm Cancellation',
+          text: t('billDetails.confirmCancel'),
           style: 'destructive',
           onPress: async () => {
             try {
-              await billingService.cancelBill(bill.id, 'Customer cancellation');
+              await billingService.cancelBill(bill.id, t('billDetails.cancelReasonDefault'));
               await loadBillDetails();
             } catch (err) {
-              Alert.alert('Error', err.message || 'Could not cancel bill');
+              Alert.alert(t('common.error'), err.message || t('billDetails.cancelErr'));
             }
           },
         },
@@ -173,7 +175,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
 
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>
-            {bill ? bill.billNumber : 'Invoice Details'}
+            {bill ? bill.billNumber : t('billDetails.invoiceDetails')}
           </Text>
           {formattedTimestamp ? (
             <Text style={styles.headerSubtitle}>{formattedTimestamp}</Text>
@@ -184,15 +186,15 @@ export const BillDetailsScreen = ({ route, navigation }) => {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading invoice details...</Text>
+          <Text style={styles.loadingText}>{t('billDetails.loading')}</Text>
         </View>
       ) : !bill ? (
         <View style={styles.centerContainer}>
           <EmptyState
             icon={<Receipt size={36} color={colors.primary} />}
-            title="Invoice Not Found"
-            description="This bill could not be loaded or may no longer exist."
-            actionTitle="Go Back"
+            title={t('billDetails.notFoundTitle')}
+            description={t('billDetails.notFoundDesc')}
+            actionTitle={t('billDetails.goBack')}
             onAction={() => navigation.goBack()}
           />
         </View>
@@ -206,12 +208,12 @@ export const BillDetailsScreen = ({ route, navigation }) => {
             {/* Status Banner */}
             <View style={styles.statusRow}>
               <Badge
-                label={isCancelled ? 'BILL CANCELLED' : 'PAID INVOICE'}
+                label={isCancelled ? t('billDetails.billCancelled') : t('billDetails.paidInvoice')}
                 variant={isCancelled ? 'danger' : 'success'}
                 size="md"
               />
               <Badge
-                label={(bill.paymentMethod || 'cash').toUpperCase()}
+                label={translatePaymentMethod(bill.paymentMethod || 'cash')}
                 variant="neutral"
                 size="md"
               />
@@ -222,11 +224,13 @@ export const BillDetailsScreen = ({ route, navigation }) => {
               <Card style={styles.customerBox}>
                 <View style={styles.customerHeader}>
                   <User size={14} color={colors.textSecondary} />
-                  <Text style={styles.customerHeaderTitle}>Customer</Text>
+                  <Text style={styles.customerHeaderTitle}>{t('billDetails.customer')}</Text>
                 </View>
                 <Text style={styles.customerNameText}>{bill.customerName}</Text>
                 {bill.customerPhone ? (
-                  <Text style={styles.customerSubText}>Phone: {bill.customerPhone}</Text>
+                  <Text style={styles.customerSubText}>
+                    {t('billDetails.phoneLabel', { phone: bill.customerPhone })}
+                  </Text>
                 ) : null}
                 {bill.customerAddress ? (
                   <Text style={styles.customerSubText}>{bill.customerAddress}</Text>
@@ -235,7 +239,9 @@ export const BillDetailsScreen = ({ route, navigation }) => {
             ) : null}
 
             {/* Billed Items Table */}
-            <Text style={styles.sectionHeader}>Items ({items.length})</Text>
+            <Text style={styles.sectionHeader}>
+              {t('billDetails.itemsCount', { count: items.length })}
+            </Text>
             <View style={[styles.itemsTable, shadows.card]}>
               {items.map((item, idx) => (
                 <View
@@ -245,8 +251,10 @@ export const BillDetailsScreen = ({ route, navigation }) => {
                   <View style={styles.itemInfoWrap}>
                     <Text style={styles.itemRowName}>{item.productName}</Text>
                     <Text style={styles.itemRowMeta}>
-                      {item.quantity} {item.unit || 'pcs'} × ₹{Number(item.unitPrice).toFixed(2)}
-                      {item.discount > 0 ? ` (Disc: -₹${Number(item.discount).toFixed(2)})` : ''}
+                      {item.quantity} {translateUnit(item.unit || 'pcs')} × ₹{Number(item.unitPrice).toFixed(2)}
+                      {item.discount > 0
+                        ? t('billDetails.discInline', { amount: Number(item.discount).toFixed(2) })
+                        : ''}
                     </Text>
                   </View>
                   <Text style={styles.itemRowTotal}>₹{Number(item.total).toFixed(2)}</Text>
@@ -256,7 +264,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
 
             {bill.notes ? (
               <View style={styles.notesBox}>
-                <Text style={styles.notesLabel}>Notes / Reason:</Text>
+                <Text style={styles.notesLabel}>{t('billDetails.notesLabel')}</Text>
                 <Text style={styles.notesText}>{bill.notes}</Text>
               </View>
             ) : null}
@@ -266,13 +274,13 @@ export const BillDetailsScreen = ({ route, navigation }) => {
           <View style={[styles.bottomBar, shadows.modal]}>
             <View style={styles.summaryBreakdown}>
               <View style={styles.summaryLine}>
-                <Text style={styles.summaryLabel}>Subtotal</Text>
+                <Text style={styles.summaryLabel}>{t('common.subtotal')}</Text>
                 <Text style={styles.summaryValue}>₹{Number(bill.subtotal).toFixed(2)}</Text>
               </View>
 
               {bill.itemDiscountTotal > 0 && (
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>Item Discounts</Text>
+                  <Text style={styles.summaryLabel}>{t('common.itemDiscounts')}</Text>
                   <Text style={[styles.summaryValue, styles.discountValue]}>
                     -₹{Number(bill.itemDiscountTotal).toFixed(2)}
                   </Text>
@@ -281,7 +289,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
 
               {bill.billDiscount > 0 && (
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>Bill Discount</Text>
+                  <Text style={styles.summaryLabel}>{t('common.billDiscount')}</Text>
                   <Text style={[styles.summaryValue, styles.discountValue]}>
                     -₹{Number(bill.billDiscount).toFixed(2)}
                   </Text>
@@ -290,7 +298,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
 
               {bill.taxTotal > 0 && (
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>GST / Tax</Text>
+                  <Text style={styles.summaryLabel}>{t('common.gstTax')}</Text>
                   <Text style={styles.summaryValue}>+₹{Number(bill.taxTotal).toFixed(2)}</Text>
                 </View>
               )}
@@ -298,14 +306,14 @@ export const BillDetailsScreen = ({ route, navigation }) => {
               <View style={styles.grandTotalDivider} />
 
               <View style={styles.grandTotalRow}>
-                <Text style={styles.grandTotalLabel}>Grand Total</Text>
+                <Text style={styles.grandTotalLabel}>{t('common.grandTotal')}</Text>
                 <Text style={styles.grandTotalValue}>₹{Number(bill.finalAmount).toFixed(2)}</Text>
               </View>
             </View>
 
             <View style={styles.primaryActionsRow}>
               <Button
-                title="Print Invoice"
+                title={t('billDetails.printInvoice')}
                 onPress={handlePrint}
                 variant="secondary"
                 size="md"
@@ -314,7 +322,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
                 style={styles.primaryActionLeft}
               />
               <Button
-                title="Share Receipt"
+                title={t('billDetails.shareReceipt')}
                 onPress={handleShare}
                 variant="outline"
                 size="md"
@@ -326,7 +334,7 @@ export const BillDetailsScreen = ({ route, navigation }) => {
 
             {!isCancelled && (
               <Button
-                title="Cancel Bill"
+                title={t('billDetails.cancelBill')}
                 onPress={handleCancelBill}
                 variant="outline"
                 size="sm"

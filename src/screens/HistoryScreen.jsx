@@ -20,16 +20,18 @@ import {
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
+import { useTranslation } from '../i18n';
 
 const DATE_FILTERS = [
-  { id: 'all', label: 'All Bills' },
-  { id: 'today', label: 'Today' },
-  { id: 'yesterday', label: 'Yesterday' },
-  { id: 'this_week', label: 'This Week' },
-  { id: 'this_month', label: 'This Month' },
+  { id: 'all', key: 'history.filterAll' },
+  { id: 'today', key: 'history.filterToday' },
+  { id: 'yesterday', key: 'history.filterYesterday' },
+  { id: 'this_week', key: 'history.filterThisWeek' },
+  { id: 'this_month', key: 'history.filterThisMonth' },
 ];
 
 export const HistoryScreen = ({ route, navigation }) => {
+  const { t, translatePaymentMethod } = useTranslation();
   const [bills, setBills] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState('all');
@@ -115,7 +117,11 @@ export const HistoryScreen = ({ route, navigation }) => {
           </Text>
           <View style={styles.badgeRow}>
             <Badge
-              label={isCancelled ? 'CANCELLED' : (item.paymentMethod || 'cash').toUpperCase()}
+              label={
+                isCancelled
+                  ? t('paymentMethods.cancelled')
+                  : translatePaymentMethod(item.paymentMethod || 'cash')
+              }
               variant={isCancelled ? 'danger' : 'success'}
               size="sm"
             />
@@ -130,11 +136,11 @@ export const HistoryScreen = ({ route, navigation }) => {
       <View style={styles.container}>
         {/* Header & Search */}
         <View style={styles.topContainer}>
-          <Text style={styles.screenTitle}>Sales & Invoices</Text>
+          <Text style={styles.screenTitle}>{t('history.title')}</Text>
 
           {/* Search Input */}
           <Input
-            placeholder="Search by invoice number or customer..."
+            placeholder={t('history.searchPlaceholder')}
             value={searchQuery}
             onChangeText={setSearchQuery}
             onClear={() => setSearchQuery('')}
@@ -156,7 +162,7 @@ export const HistoryScreen = ({ route, navigation }) => {
                 onPress={() => setDateFilter(item.id)}
               >
                 <Text style={[styles.filterChipText, dateFilter === item.id && styles.filterChipTextActive]}>
-                  {item.label}
+                  {t(item.key)}
                 </Text>
               </TouchableOpacity>
             )}
@@ -165,14 +171,14 @@ export const HistoryScreen = ({ route, navigation }) => {
           {/* Filtered Period Revenue Summary Banner */}
           <View style={styles.summaryBanner}>
             <View style={styles.summaryCol}>
-              <Text style={styles.summaryBannerSub}>TOTAL REVENUE</Text>
+              <Text style={styles.summaryBannerSub}>{t('history.totalRevenue')}</Text>
               <Text style={styles.summaryBannerAmount}>₹{totalRevenue.toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryCol}>
-              <Text style={styles.summaryBannerSub}>TOTAL INVOICES</Text>
+              <Text style={styles.summaryBannerSub}>{t('history.totalInvoices')}</Text>
               <Text style={styles.summaryBannerCount}>
-                {validBills.length} {validBills.length === 1 ? 'bill' : 'bills'}
+                {validBills.length} {validBills.length === 1 ? t('common.bill') : t('common.bills')}
               </Text>
             </View>
           </View>
@@ -190,13 +196,13 @@ export const HistoryScreen = ({ route, navigation }) => {
             !loading && (
               <EmptyState
                 icon={<Receipt size={36} color={colors.primary} />}
-                title="No Invoices Found"
+                title={t('history.noInvoicesTitle')}
                 description={
                   searchQuery
-                    ? `No bills matched "${searchQuery}". Try a different date range or search keyword.`
-                    : 'Generated sales receipts will appear here chronologically.'
+                    ? t('history.noMatchDesc', { query: searchQuery })
+                    : t('history.emptyDesc')
                 }
-                actionTitle="Create a Bill"
+                actionTitle={t('history.createBill')}
                 onAction={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
               />
             )

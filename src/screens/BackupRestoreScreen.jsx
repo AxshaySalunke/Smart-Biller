@@ -25,8 +25,10 @@ import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Button, Modal, Badge } from '../components/common';
 import { excelService } from '../services/excelService';
 import { settingsService } from '../services/settingsService';
+import { useTranslation } from '../i18n';
 
 export const BackupRestoreScreen = ({ navigation }) => {
+  const { t } = useTranslation();
   const [backupInfo, setBackupInfo] = useState({ date: null, filename: null, status: null });
   const [loadingAction, setLoadingAction] = useState(''); // 'export_full', 'export_products', etc.
 
@@ -58,26 +60,26 @@ export const BackupRestoreScreen = ({ navigation }) => {
       let title = 'Export';
 
       if (type === 'full') {
-        title = 'Smart Billing Full Backup';
+        title = t('backup.fullBackupTitle');
         result = await excelService.exportFullBackup();
       } else if (type === 'products') {
-        title = 'Products Catalog Export';
+        title = t('backup.productsExportTitle');
         result = await excelService.exportProductsOnly();
       } else if (type === 'sales') {
-        title = 'Sales Report Export';
+        title = t('backup.salesExportTitle');
         result = await excelService.exportSalesReport();
       } else if (type === 'inventory') {
-        title = 'Inventory Report Export';
+        title = t('backup.inventoryExportTitle');
         result = await excelService.exportInventoryReport();
       }
 
       await loadBackupInfo();
 
-      // Open native Android share sheet (User can save to Google Drive, WhatsApp, Files, Email)
+      // Open native share sheet (User can save to Google Drive, WhatsApp, Files, Email)
       await excelService.shareExcelFile(result.filePath, title);
     } catch (err) {
       if (err.message && !err.message.includes('User did not share')) {
-        Alert.alert('Export Failed', err.message || 'Could not export file');
+        Alert.alert(t('backup.exportFailedTitle'), err.message || t('backup.exportFailedMsg'));
       }
     } finally {
       setLoadingAction('');
@@ -110,7 +112,7 @@ export const BackupRestoreScreen = ({ navigation }) => {
       }
     } catch (err) {
       if (!DocumentPicker.isCancel(err)) {
-        Alert.alert('File Picker Error', err.message || 'Failed to select file');
+        Alert.alert(t('backup.pickerErrTitle'), err.message || t('backup.pickerErrMsg'));
       }
     } finally {
       setLoadingAction('');
@@ -132,7 +134,7 @@ export const BackupRestoreScreen = ({ navigation }) => {
       setImportResults(results);
       setImportSummaryModalVisible(true);
     } catch (err) {
-      Alert.alert('Import Failed', err.message || 'Could not import products');
+      Alert.alert(t('backup.importFailedTitle'), err.message || t('backup.importFailedMsg'));
     } finally {
       setLoadingAction('');
     }
@@ -148,12 +150,16 @@ export const BackupRestoreScreen = ({ navigation }) => {
       const res = await excelService.restoreFullBackup(selectedFilePath);
 
       Alert.alert(
-        'Restore Complete',
-        `Database restored successfully!\n\nProducts: ${res.productsCount}\nBills: ${res.billsCount}\n\nA safety backup was saved: ${res.safetyBackupFilename}`,
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
+        t('backup.restoreCompleteTitle'),
+        t('backup.restoreCompleteMsg', {
+          productsCount: res.productsCount,
+          billsCount: res.billsCount,
+          safetyBackupFilename: res.safetyBackupFilename,
+        }),
+        [{ text: t('common.ok'), onPress: () => navigation.goBack() }]
       );
     } catch (err) {
-      Alert.alert('Restore Failed', err.message || 'Could not restore backup file');
+      Alert.alert(t('backup.restoreFailedTitle'), err.message || t('backup.restoreFailedMsg'));
     } finally {
       setLoadingAction('');
     }
@@ -167,10 +173,8 @@ export const BackupRestoreScreen = ({ navigation }) => {
           <AlertTriangle size={24} color="#B45309" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.warningTitle}>100% Offline Local Storage</Text>
-          <Text style={styles.warningDesc}>
-            Your data is stored locally on this device. Export regular backups to prevent data loss if your device is lost, damaged or reset.
-          </Text>
+          <Text style={styles.warningTitle}>{t('backup.offlineTitle')}</Text>
+          <Text style={styles.warningDesc}>{t('backup.offlineDesc')}</Text>
         </View>
       </Card>
 
@@ -178,21 +182,21 @@ export const BackupRestoreScreen = ({ navigation }) => {
       <Card style={styles.statusCard}>
         <View style={styles.statusHeaderRow}>
           <ShieldCheck size={22} color={colors.primary} />
-          <Text style={styles.statusCardTitle}>Backup Status</Text>
+          <Text style={styles.statusCardTitle}>{t('backup.statusTitle')}</Text>
         </View>
 
         <View style={styles.metaRow}>
-          <Text style={styles.metaLabel}>Last Exported:</Text>
+          <Text style={styles.metaLabel}>{t('backup.lastExported')}</Text>
           <Text style={styles.metaValue}>
             {backupInfo.date
               ? new Date(backupInfo.date).toLocaleString('en-IN')
-              : 'Never backed up'}
+              : t('backup.neverBackedUp')}
           </Text>
         </View>
 
         {backupInfo.filename ? (
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Last File:</Text>
+            <Text style={styles.metaLabel}>{t('backup.lastFile')}</Text>
             <Text style={styles.metaValue} numberOfLines={1}>
               {backupInfo.filename}
             </Text>
@@ -201,11 +205,11 @@ export const BackupRestoreScreen = ({ navigation }) => {
       </Card>
 
       {/* Backup Exports Section */}
-      <Text style={styles.sectionTitle}>Export & Share Data (Excel / XLSX)</Text>
+      <Text style={styles.sectionTitle}>{t('backup.exportSectionTitle')}</Text>
 
       {/* Export Full Backup Button */}
       <Button
-        title="Export Full Backup (.xlsx)"
+        title={t('backup.exportFullBtn')}
         onPress={() => handleExport('full')}
         variant="primary"
         size="lg"
@@ -213,9 +217,7 @@ export const BackupRestoreScreen = ({ navigation }) => {
         loading={loadingAction === 'full'}
         style={styles.actionBtn}
       />
-      <Text style={styles.btnHint}>
-        Exports complete workbook with all 6 sheets: Products, Bills, Items, Inventory, Customers & Settings. Can be saved directly to Google Drive.
-      </Text>
+      <Text style={styles.btnHint}>{t('backup.exportFullHint')}</Text>
 
       <View style={styles.quickExportGrid}>
         <TouchableOpacity
@@ -223,8 +225,8 @@ export const BackupRestoreScreen = ({ navigation }) => {
           onPress={() => handleExport('products')}
         >
           <Package size={22} color={colors.primary} />
-          <Text style={styles.exportSmallTitle}>Products Only</Text>
-          <Text style={styles.exportSmallSub}>Export catalog</Text>
+          <Text style={styles.exportSmallTitle}>{t('backup.productsOnly')}</Text>
+          <Text style={styles.exportSmallSub}>{t('backup.exportCatalog')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -232,8 +234,8 @@ export const BackupRestoreScreen = ({ navigation }) => {
           onPress={() => handleExport('sales')}
         >
           <TrendingUp size={22} color={colors.primary} />
-          <Text style={styles.exportSmallTitle}>Sales Report</Text>
-          <Text style={styles.exportSmallSub}>Invoices history</Text>
+          <Text style={styles.exportSmallTitle}>{t('backup.salesReport')}</Text>
+          <Text style={styles.exportSmallSub}>{t('backup.invoicesHistory')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -241,17 +243,19 @@ export const BackupRestoreScreen = ({ navigation }) => {
           onPress={() => handleExport('inventory')}
         >
           <Boxes size={22} color={colors.primary} />
-          <Text style={styles.exportSmallTitle}>Stock Report</Text>
-          <Text style={styles.exportSmallSub}>Inventory value</Text>
+          <Text style={styles.exportSmallTitle}>{t('backup.stockReport')}</Text>
+          <Text style={styles.exportSmallSub}>{t('backup.inventoryValue')}</Text>
         </TouchableOpacity>
       </View>
 
       {/* Import & Restore Section */}
-      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>Import & Restore</Text>
+      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+        {t('backup.importRestoreTitle')}
+      </Text>
 
       {/* Import Products from Excel */}
       <Button
-        title="Import Products from Excel"
+        title={t('backup.importProductsBtn')}
         onPress={() => handlePickExcelFile(false)}
         variant="secondary"
         size="lg"
@@ -259,13 +263,11 @@ export const BackupRestoreScreen = ({ navigation }) => {
         loading={loadingAction === 'preview_import'}
         style={styles.actionBtn}
       />
-      <Text style={styles.btnHint}>
-        Select an Excel (.xlsx) file to preview, validate columns, handle duplicate barcodes, and import new items into your catalog.
-      </Text>
+      <Text style={styles.btnHint}>{t('backup.importProductsHint')}</Text>
 
       {/* Full Restore Button */}
       <Button
-        title="Restore Full Database Backup"
+        title={t('backup.restoreFullBtn')}
         onPress={() => handlePickExcelFile(true)}
         variant="outline"
         size="lg"
@@ -273,27 +275,28 @@ export const BackupRestoreScreen = ({ navigation }) => {
         style={[styles.actionBtn, { borderColor: colors.danger }]}
         textStyle={{ color: colors.danger }}
       />
-      <Text style={styles.btnHint}>
-        Restore full database from an existing Smart Billing backup. An automatic safety backup will be created before restoring.
-      </Text>
+      <Text style={styles.btnHint}>{t('backup.restoreFullHint')}</Text>
 
       {/* Excel Import Preview Modal */}
       {previewData && (
         <Modal
           visible={previewModalVisible}
           onClose={() => setPreviewModalVisible(false)}
-          title="Preview Excel Import"
-          subtitle={`Sheet: "${previewData.sheetName}" • ${previewData.totalRows} rows found`}
+          title={t('backup.previewModalTitle')}
+          subtitle={t('backup.previewModalSub', {
+            sheetName: previewData.sheetName,
+            totalRows: previewData.totalRows,
+          })}
           footer={
             <View style={{ flexDirection: 'row' }}>
               <Button
-                title="Cancel"
+                title={t('common.cancel')}
                 onPress={() => setPreviewModalVisible(false)}
                 variant="ghost"
                 style={{ flex: 1, marginRight: spacing.sm }}
               />
               <Button
-                title="Proceed with Import"
+                title={t('backup.proceedImport')}
                 onPress={handleExecuteImport}
                 variant="primary"
                 loading={loadingAction === 'executing_import'}
@@ -307,28 +310,28 @@ export const BackupRestoreScreen = ({ navigation }) => {
             <View style={styles.previewStatsRow}>
               <View style={styles.previewStatCol}>
                 <Text style={styles.previewStatValue}>{previewData.validCount}</Text>
-                <Text style={styles.previewStatLabel}>Valid Items</Text>
+                <Text style={styles.previewStatLabel}>{t('backup.validItems')}</Text>
               </View>
               <View style={styles.previewStatCol}>
                 <Text style={[styles.previewStatValue, { color: colors.warning }]}>
                   {previewData.duplicateCount}
                 </Text>
-                <Text style={styles.previewStatLabel}>Barcode Matches</Text>
+                <Text style={styles.previewStatLabel}>{t('backup.barcodeMatches')}</Text>
               </View>
               <View style={styles.previewStatCol}>
                 <Text style={[styles.previewStatValue, { color: colors.danger }]}>
                   {previewData.invalidCount}
                 </Text>
-                <Text style={styles.previewStatLabel}>Invalid Rows</Text>
+                <Text style={styles.previewStatLabel}>{t('backup.invalidRows')}</Text>
               </View>
             </View>
 
             {/* Duplicate Barcode Policy Selection */}
             {previewData.duplicateCount > 0 && (
               <View style={styles.policyBox}>
-                <Text style={styles.policyTitle}>Duplicate Barcode Handling Policy</Text>
+                <Text style={styles.policyTitle}>{t('backup.duplicatePolicyTitle')}</Text>
                 <Text style={styles.policySub}>
-                  {previewData.duplicateCount} items in the Excel file share barcodes with existing products:
+                  {t('backup.duplicatePolicySub', { count: previewData.duplicateCount })}
                 </Text>
 
                 <TouchableOpacity
@@ -336,7 +339,7 @@ export const BackupRestoreScreen = ({ navigation }) => {
                   onPress={() => setDuplicateHandling('skip')}
                 >
                   <Text style={[styles.policyOptionText, duplicateHandling === 'skip' && styles.policyOptionTextActive]}>
-                    • Skip duplicates (Keep existing products unchanged)
+                    {t('backup.policySkip')}
                   </Text>
                 </TouchableOpacity>
 
@@ -345,7 +348,7 @@ export const BackupRestoreScreen = ({ navigation }) => {
                   onPress={() => setDuplicateHandling('update')}
                 >
                   <Text style={[styles.policyOptionText, duplicateHandling === 'update' && styles.policyOptionTextActive]}>
-                    • Update existing products (Overwrite with Excel data)
+                    {t('backup.policyUpdate')}
                   </Text>
                 </TouchableOpacity>
 
@@ -354,20 +357,23 @@ export const BackupRestoreScreen = ({ navigation }) => {
                   onPress={() => setDuplicateHandling('new')}
                 >
                   <Text style={[styles.policyOptionText, duplicateHandling === 'new' && styles.policyOptionTextActive]}>
-                    • Import as new item (Clear barcode to prevent clash)
+                    {t('backup.policyNew')}
                   </Text>
                 </TouchableOpacity>
               </View>
             )}
 
             {/* Sample Valid Rows Preview */}
-            <Text style={styles.previewSectionHeader}>Sample Valid Rows Preview</Text>
+            <Text style={styles.previewSectionHeader}>{t('backup.sampleRowsHeader')}</Text>
             {previewData.validRows.slice(0, 3).map((r, i) => (
               <View key={i} style={styles.sampleRow}>
                 <Text style={styles.sampleName}>{r.name}</Text>
                 <Text style={styles.sampleMeta}>
-                  {r.barcode ? `Barcode: ${r.barcode} • ` : ''}
-                  Selling: ₹{r.sellingPrice} • Stock: {r.stockQuantity}
+                  {t('backup.sampleRowMeta', {
+                    barcodePrefix: r.barcode ? t('backup.barcodeInline', { barcode: r.barcode }) : '',
+                    price: r.sellingPrice,
+                    stock: r.stockQuantity,
+                  })}
                 </Text>
               </View>
             ))}
@@ -375,10 +381,10 @@ export const BackupRestoreScreen = ({ navigation }) => {
             {/* Invalid Rows Explanation */}
             {previewData.invalidRows.length > 0 && (
               <View style={styles.invalidBox}>
-                <Text style={styles.invalidTitle}>Invalid Rows (Will be skipped)</Text>
+                <Text style={styles.invalidTitle}>{t('backup.invalidRowsTitle')}</Text>
                 {previewData.invalidRows.slice(0, 3).map((inv, idx) => (
                   <Text key={idx} style={styles.invalidText}>
-                    Row {inv.rowNumber}: {inv.reason}
+                    {t('backup.invalidRowText', { rowNumber: inv.rowNumber, reason: inv.reason })}
                   </Text>
                 ))}
               </View>
@@ -392,11 +398,11 @@ export const BackupRestoreScreen = ({ navigation }) => {
         <Modal
           visible={importSummaryModal}
           onClose={() => setImportSummaryModalVisible(false)}
-          title="Import Summary"
-          subtitle="Excel products processed"
+          title={t('backup.importSummaryTitle')}
+          subtitle={t('backup.importSummarySub')}
           footer={
             <Button
-              title="Close"
+              title={t('common.close')}
               onPress={() => {
                 setImportSummaryModalVisible(false);
                 navigation.navigate('Products');
@@ -407,16 +413,22 @@ export const BackupRestoreScreen = ({ navigation }) => {
         >
           <View style={{ alignItems: 'center', paddingVertical: spacing.md }}>
             <CheckCircle2 size={48} color={colors.primary} style={{ marginBottom: spacing.md }} />
-            <Text style={styles.importSuccessCount}>{importResults.imported} Products Imported</Text>
+            <Text style={styles.importSuccessCount}>
+              {t('backup.importedCount', { count: importResults.imported })}
+            </Text>
             {importResults.updated > 0 && (
-              <Text style={styles.importSubCount}>{importResults.updated} Products Updated</Text>
+              <Text style={styles.importSubCount}>
+                {t('backup.updatedCount', { count: importResults.updated })}
+              </Text>
             )}
             {importResults.skipped > 0 && (
-              <Text style={styles.importSubCount}>{importResults.skipped} Duplicate Rows Skipped</Text>
+              <Text style={styles.importSubCount}>
+                {t('backup.skippedCount', { count: importResults.skipped })}
+              </Text>
             )}
             {importResults.failed > 0 && (
               <Text style={[styles.importSubCount, { color: colors.danger }]}>
-                {importResults.failed} Rows Failed
+                {t('backup.failedCount', { count: importResults.failed })}
               </Text>
             )}
           </View>
@@ -427,18 +439,18 @@ export const BackupRestoreScreen = ({ navigation }) => {
       <Modal
         visible={restoreConfirmModal}
         onClose={() => setRestoreConfirmModal(false)}
-        title="Confirm Full Database Restore"
-        subtitle="This is a destructive operation"
+        title={t('backup.restoreModalTitle')}
+        subtitle={t('backup.restoreModalSub')}
         footer={
           <View style={{ flexDirection: 'row' }}>
             <Button
-              title="Cancel"
+              title={t('common.cancel')}
               onPress={() => setRestoreConfirmModal(false)}
               variant="ghost"
               style={{ flex: 1, marginRight: spacing.sm }}
             />
             <Button
-              title="Yes, Restore Data"
+              title={t('backup.yesRestore')}
               onPress={handleExecuteRestore}
               variant="danger"
               loading={loadingAction === 'executing_restore'}
@@ -449,13 +461,9 @@ export const BackupRestoreScreen = ({ navigation }) => {
       >
         <View style={styles.restoreWarningBox}>
           <AlertTriangle size={32} color={colors.danger} style={{ marginBottom: spacing.sm }} />
-          <Text style={styles.restoreWarningTitle}>Warning: Existing Data Will Be Replaced</Text>
-          <Text style={styles.restoreWarningText}>
-            Restoring from this backup file will overwrite current products, sales history, and bills with the records in the backup.
-          </Text>
-          <Text style={styles.restoreSafetyNote}>
-            🛡️ A safety backup of your current database will be automatically created before restoration proceeds.
-          </Text>
+          <Text style={styles.restoreWarningTitle}>{t('backup.restoreWarnTitle')}</Text>
+          <Text style={styles.restoreWarningText}>{t('backup.restoreWarnText')}</Text>
+          <Text style={styles.restoreSafetyNote}>{t('backup.restoreSafetyNote')}</Text>
         </View>
       </Modal>
     </ScrollView>

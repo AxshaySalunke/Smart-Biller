@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button } from '../components/common';
 import { productService } from '../services/productService';
 import { ScannerModal } from './ScannerModal';
+import { useTranslation } from '../i18n';
 
 const COMMON_UNITS = ['pcs', 'kg', 'gm', 'ltr', 'ml', 'box', 'strip', 'bag'];
 const COMMON_TAX_RATES = [0, 5, 12, 18, 28];
@@ -29,6 +30,9 @@ const DEFAULT_CATEGORIES = [
 ];
 
 export const AddEditProductScreen = ({ route, navigation }) => {
+  const { t, translateCategory, translateUnit } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const params = route?.params || {};
   const { productId, initialProduct = null, initialBarcode = '', returnToBilling = false } = params;
 
@@ -112,12 +116,12 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                 );
               }
             } else {
-              setError('Product could not be found.');
+              setError(tRef.current('addEditProduct.notFound'));
             }
           }
         } catch (err) {
           if (active) {
-            setError(err.message || 'Failed to load product details');
+            setError(err.message || tRef.current('addEditProduct.loadFailed'));
           }
         } finally {
           if (active) {
@@ -153,31 +157,31 @@ export const AddEditProductScreen = ({ route, navigation }) => {
     try {
       setError('');
       if (!name.trim()) {
-        setError('Please enter a product name');
+        setError(t('addEditProduct.errName'));
         return;
       }
 
       const sPrice = Number(sellingPrice);
       if (sellingPrice.trim() === '' || isNaN(sPrice) || sPrice < 0) {
-        setError('Please enter a valid selling price');
+        setError(t('addEditProduct.errSellingPrice'));
         return;
       }
 
       const parsedMrp = mrp.trim() ? Number(mrp) : sPrice;
       if (isNaN(parsedMrp) || parsedMrp < 0) {
-        setError('Please enter a valid MRP');
+        setError(t('addEditProduct.errMrp'));
         return;
       }
 
       const parsedPurchasePrice = purchasePrice.trim() ? Number(purchasePrice) : 0;
       if (isNaN(parsedPurchasePrice) || parsedPurchasePrice < 0) {
-        setError('Please enter a valid purchase price');
+        setError(t('addEditProduct.errPurchasePrice'));
         return;
       }
 
       const parsedStock = stockQuantity.trim() ? Number(stockQuantity) : 0;
       if (isNaN(parsedStock) || parsedStock < 0) {
-        setError('Please enter a valid stock quantity');
+        setError(t('addEditProduct.errStock'));
         return;
       }
 
@@ -213,7 +217,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
         navigation.goBack();
       }
     } catch (err) {
-      setError(err.message || 'Failed to save product');
+      setError(err.message || t('addEditProduct.saveFailed'));
     } finally {
       setLoading(false);
     }
@@ -234,14 +238,14 @@ export const AddEditProductScreen = ({ route, navigation }) => {
 
           <View style={styles.headerTextWrap}>
             <Text style={styles.headerTitle}>
-              {isEditing ? 'Edit Product' : 'Add New Product'}
+              {isEditing ? t('addEditProduct.editTitle') : t('addEditProduct.addTitle')}
             </Text>
             <Text style={styles.headerSubtitle}>
               {isEditing
-                ? 'Update item details in your catalog'
+                ? t('addEditProduct.editSubtitle')
                 : returnToBilling
-                  ? 'Fill details to add to catalog & cart'
-                  : 'Fill details to add item to catalog'}
+                  ? t('addEditProduct.addToCartSubtitle')
+                  : t('addEditProduct.addSubtitle')}
             </Text>
           </View>
         </View>
@@ -253,7 +257,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
           {initializing ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading product details...</Text>
+              <Text style={styles.loadingText}>{t('addEditProduct.loadingDetails')}</Text>
             </View>
           ) : (
             <ScrollView
@@ -268,14 +272,14 @@ export const AddEditProductScreen = ({ route, navigation }) => {
               <Card style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
                   <Package size={18} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>Product Details</Text>
+                  <Text style={styles.sectionTitle}>{t('addEditProduct.productDetails')}</Text>
                 </View>
 
                 <Input
-                  label="Barcode (Optional)"
+                  label={t('addEditProduct.barcodeOptional')}
                   value={barcode}
                   onChangeText={setBarcode}
-                  placeholder="Scan or enter barcode"
+                  placeholder={t('addEditProduct.barcodePlaceholder')}
                   keyboardType="number-pad"
                   suffix={
                     <TouchableOpacity
@@ -283,26 +287,26 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                       style={styles.scanButton}
                     >
                       <QrCode size={18} color={colors.primary} />
-                      <Text style={styles.scanButtonText}>Scan</Text>
+                      <Text style={styles.scanButtonText}>{t('common.scan')}</Text>
                     </TouchableOpacity>
                   }
                 />
 
                 <Input
-                  label="Product Name *"
+                  label={t('addEditProduct.productNameLabel')}
                   value={name}
                   onChangeText={setName}
-                  placeholder="e.g. Tata Salt 1kg"
+                  placeholder={t('addEditProduct.productNamePlaceholder')}
                 />
 
                 <Input
-                  label="Brand"
+                  label={t('addEditProduct.brandLabel')}
                   value={brand}
                   onChangeText={setBrand}
-                  placeholder="e.g. Tata"
+                  placeholder={t('addEditProduct.brandPlaceholder')}
                 />
 
-                <Text style={styles.fieldLabel}>Category</Text>
+                <Text style={styles.fieldLabel}>{t('addEditProduct.categoryLabel')}</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -315,13 +319,13 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                       onPress={() => setCategory(cat)}
                     >
                       <Text style={[styles.chipText, category === cat && styles.chipTextActive]}>
-                        {cat}
+                        {translateCategory(cat)}
                       </Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
 
-                <Text style={styles.fieldLabel}>Unit of Measure</Text>
+                <Text style={styles.fieldLabel}>{t('addEditProduct.unitLabel')}</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -334,7 +338,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                       onPress={() => setUnit(u)}
                     >
                       <Text style={[styles.chipText, unit === u && styles.chipTextActive]}>
-                        {u}
+                        {translateUnit(u)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -345,12 +349,12 @@ export const AddEditProductScreen = ({ route, navigation }) => {
               <Card style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
                   <Tag size={18} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>Pricing, Tax & Stock</Text>
+                  <Text style={styles.sectionTitle}>{t('addEditProduct.pricingSectionTitle')}</Text>
                 </View>
 
                 <View style={styles.row}>
                   <Input
-                    label="Selling Price (₹) *"
+                    label={t('addEditProduct.sellingPriceLabel')}
                     value={sellingPrice}
                     onChangeText={setSellingPrice}
                     placeholder="0.00"
@@ -358,7 +362,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                     containerStyle={styles.halfInputLeft}
                   />
                   <Input
-                    label="MRP (₹)"
+                    label={`${t('common.mrp')} (₹)`}
                     value={mrp}
                     onChangeText={setMrp}
                     placeholder="0.00"
@@ -369,7 +373,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
 
                 <View style={styles.row}>
                   <Input
-                    label="Purchase Price (₹)"
+                    label={t('addEditProduct.purchasePriceLabel')}
                     value={purchasePrice}
                     onChangeText={setPurchasePrice}
                     placeholder="0.00"
@@ -377,7 +381,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                     containerStyle={styles.halfInputLeft}
                   />
                   <Input
-                    label="Stock Quantity"
+                    label={t('addEditProduct.stockQuantityLabel')}
                     value={stockQuantity}
                     onChangeText={setStockQuantity}
                     placeholder="0"
@@ -386,7 +390,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                   />
                 </View>
 
-                <Text style={styles.fieldLabel}>GST / Tax Rate (%)</Text>
+                <Text style={styles.fieldLabel}>{t('addEditProduct.taxRateLabel')}</Text>
                 <View style={styles.taxRow}>
                   {COMMON_TAX_RATES.map(rate => (
                     <TouchableOpacity
@@ -407,10 +411,10 @@ export const AddEditProductScreen = ({ route, navigation }) => {
                 </View>
 
                 <Input
-                  label="Description / Notes"
+                  label={t('addEditProduct.descriptionLabel')}
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="Optional notes or details"
+                  placeholder={t('addEditProduct.descriptionPlaceholder')}
                   multiline
                   numberOfLines={2}
                   containerStyle={styles.lastInput}
@@ -422,13 +426,13 @@ export const AddEditProductScreen = ({ route, navigation }) => {
           {/* Bottom Action Footer */}
           <View style={[styles.footer, shadows.modal]}>
             <Button
-              title="Cancel"
+              title={t('common.cancel')}
               onPress={() => navigation.goBack()}
               variant="outline"
               style={styles.cancelButton}
             />
             <Button
-              title={isEditing ? 'Update Product' : 'Save Product'}
+              title={isEditing ? t('addEditProduct.updateProduct') : t('addEditProduct.saveProduct')}
               onPress={handleSave}
               variant="primary"
               loading={loading}
@@ -447,7 +451,7 @@ export const AddEditProductScreen = ({ route, navigation }) => {
           setBarcode(code);
           setScannerVisible(false);
         }}
-        title="Scan Product Barcode"
+        title={t('addEditProduct.scannerTitle')}
       />
     </View>
   );

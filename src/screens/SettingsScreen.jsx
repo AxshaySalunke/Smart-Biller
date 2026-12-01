@@ -20,20 +20,18 @@ import {
   Save,
   ChevronRight,
   ShieldCheck,
+  Languages,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button, Badge } from '../components/common';
 import { settingsService } from '../services/settingsService';
 import { productService } from '../services/productService';
+import { useTranslation } from '../i18n';
 
-const PAYMENT_OPTIONS = [
-  { id: 'cash', label: 'Cash' },
-  { id: 'upi', label: 'UPI' },
-  { id: 'card', label: 'Card' },
-  { id: 'other', label: 'Other' },
-];
+const PAYMENT_OPTION_IDS = ['cash', 'upi', 'card', 'other'];
 
 export const SettingsScreen = ({ navigation }) => {
+  const { language, setLanguage, t } = useTranslation();
   // Shop Details State
   const [shopName, setShopName] = useState('');
   const [shopAddress, setShopAddress] = useState('');
@@ -119,9 +117,9 @@ export const SettingsScreen = ({ navigation }) => {
 
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
-      Alert.alert('Settings Saved', 'All shop, billing and inventory settings have been updated.');
+      Alert.alert(t('settings.savedAlertTitle'), t('settings.savedAlertMsg'));
     } catch (err) {
-      Alert.alert('Error', err.message || 'Failed to save settings');
+      Alert.alert(t('common.error'), err.message || t('settings.saveFailedMsg'));
     } finally {
       setLoading(false);
     }
@@ -132,13 +130,13 @@ export const SettingsScreen = ({ navigation }) => {
       setLoading(true);
       const count = await productService.loadDemoProducts();
       Alert.alert(
-        'Sample Catalog Loaded',
+        t('settings.sampleLoadedTitle'),
         count > 0
-          ? `${count} sample retail products with barcodes, prices, and stock have been added to your catalog.`
-          : 'Sample products already exist in your catalog.'
+          ? t('settings.sampleLoadedCount', { count })
+          : t('settings.sampleAlreadyExists')
       );
     } catch (e) {
-      Alert.alert('Error', 'Failed to load demo data');
+      Alert.alert(t('common.error'), t('settings.demoLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -151,58 +149,88 @@ export const SettingsScreen = ({ navigation }) => {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.screenTitle}>Settings & Preferences</Text>
+        <Text style={styles.screenTitle}>{t('settings.screenTitle')}</Text>
+
+        {/* 0. APP LANGUAGE */}
+        <Card style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <Languages size={20} color={colors.primary} />
+            <Text style={styles.sectionTitle}>{t('settings.languageSectionTitle')}</Text>
+          </View>
+
+          <Text style={styles.subLabel}>{t('settings.languageSubLabel')}</Text>
+          <View style={styles.chipsRow}>
+            {[
+              { id: 'en', label: t('settings.englishLabel') },
+              { id: 'hi', label: t('settings.hindiLabel') },
+            ].map(langOption => {
+              const active = language === langOption.id;
+              return (
+                <TouchableOpacity
+                  key={langOption.id}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => setLanguage(langOption.id)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {langOption.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.languageHelper}>{t('settings.languageHelper')}</Text>
+        </Card>
 
         {/* 1. SHOP DETAILS */}
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <Store size={20} color={colors.primary} />
-            <Text style={styles.sectionTitle}>Shop Details (Invoice Header)</Text>
+            <Text style={styles.sectionTitle}>{t('settings.shopSectionTitle')}</Text>
           </View>
 
           <Input
-            label="Shop / Business Name"
+            label={t('settings.shopNameLabel')}
             value={shopName}
             onChangeText={setShopName}
-            placeholder="e.g. Smart Kirana & General Store"
+            placeholder={t('settings.shopNamePlaceholder')}
           />
 
           <Input
-            label="Shop Address"
+            label={t('settings.shopAddressLabel')}
             value={shopAddress}
             onChangeText={setShopAddress}
-            placeholder="e.g. Shop No. 4, Market Complex, Pune"
+            placeholder={t('settings.shopAddressPlaceholder')}
           />
 
           <Input
-            label="Contact Phone Number"
+            label={t('settings.shopPhoneLabel')}
             value={shopPhone}
             onChangeText={setShopPhone}
-            placeholder="e.g. +91 98765 43210"
+            placeholder={t('settings.shopPhonePlaceholder')}
             keyboardType="phone-pad"
           />
 
           <Input
-            label="GSTIN / Tax ID (Optional)"
+            label={t('settings.gstinLabel')}
             value={shopGstin}
             onChangeText={setShopGstin}
-            placeholder="e.g. 27AAAAA0000A1Z5"
+            placeholder={t('settings.gstinPlaceholder')}
             autoCapitalize="characters"
           />
 
           <Input
-            label="Merchant UPI ID (For Customer Payment QR)"
+            label={t('settings.upiLabel')}
             value={merchantUpiId}
             onChangeText={setMerchantUpiId}
-            placeholder="e.g. yourstore@upi or 9876543210@paytm"
-            helperText="Generates offline payment QR code with invoice amount"
+            placeholder={t('settings.upiPlaceholder')}
+            helperText={t('settings.upiHelper')}
           />
 
           <Input
-            label="Invoice Footer Note"
+            label={t('settings.invoiceFooterLabel')}
             value={invoiceFooter}
             onChangeText={setInvoiceFooter}
-            placeholder="e.g. Thank you! Visit again."
+            placeholder={t('settings.invoiceFooterPlaceholder')}
           />
         </Card>
 
@@ -210,27 +238,29 @@ export const SettingsScreen = ({ navigation }) => {
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <Receipt size={20} color={colors.primary} />
-            <Text style={styles.sectionTitle}>Billing Preferences</Text>
+            <Text style={styles.sectionTitle}>{t('settings.billingSectionTitle')}</Text>
           </View>
 
           {/* Default Payment Method */}
-          <Text style={styles.subLabel}>Default Payment Mode</Text>
+          <Text style={styles.subLabel}>{t('settings.defaultPaymentMode')}</Text>
           <View style={styles.chipsRow}>
-            {PAYMENT_OPTIONS.map(m => (
+            {PAYMENT_OPTION_IDS.map(methodId => (
               <TouchableOpacity
-                key={m.id}
-                style={[styles.chip, defaultPaymentMethod === m.id && styles.chipActive]}
-                onPress={() => setDefaultPaymentMethod(m.id)}
+                key={methodId}
+                style={[styles.chip, defaultPaymentMethod === methodId && styles.chipActive]}
+                onPress={() => setDefaultPaymentMethod(methodId)}
               >
-                <Text style={[styles.chipText, defaultPaymentMethod === m.id && styles.chipTextActive]}>
-                  {m.label}
+                <Text
+                  style={[styles.chipText, defaultPaymentMethod === methodId && styles.chipTextActive]}
+                >
+                  {t(`paymentMethods.${methodId}`)}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
           <Input
-            label="Bill Number Prefix"
+            label={t('settings.billPrefixLabel')}
             value={billPrefix}
             onChangeText={setBillPrefix}
             placeholder="INV"
@@ -241,8 +271,8 @@ export const SettingsScreen = ({ navigation }) => {
           {/* Toggle Item Discount */}
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.switchTitle}>Enable Item-Level Discount</Text>
-              <Text style={styles.switchDesc}>Allow shopkeeper to apply discount per product in cart</Text>
+              <Text style={styles.switchTitle}>{t('settings.enableItemDiscountTitle')}</Text>
+              <Text style={styles.switchDesc}>{t('settings.enableItemDiscountDesc')}</Text>
             </View>
             <Switch
               value={allowItemDiscount}
@@ -255,8 +285,8 @@ export const SettingsScreen = ({ navigation }) => {
           {/* Toggle Bill Discount */}
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.switchTitle}>Enable Bill-Level Discount</Text>
-              <Text style={styles.switchDesc}>Allow overall discount on total bill amount</Text>
+              <Text style={styles.switchTitle}>{t('settings.enableBillDiscountTitle')}</Text>
+              <Text style={styles.switchDesc}>{t('settings.enableBillDiscountDesc')}</Text>
             </View>
             <Switch
               value={allowBillDiscount}
@@ -271,14 +301,14 @@ export const SettingsScreen = ({ navigation }) => {
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <Boxes size={20} color={colors.primary} />
-            <Text style={styles.sectionTitle}>Inventory & Stock</Text>
+            <Text style={styles.sectionTitle}>{t('settings.inventorySectionTitle')}</Text>
           </View>
 
           {/* Toggle Stock Tracking */}
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.switchTitle}>Track Product Stock</Text>
-              <Text style={styles.switchDesc}>Automatically deduct sold quantities on successful checkout</Text>
+              <Text style={styles.switchTitle}>{t('settings.trackStockTitle')}</Text>
+              <Text style={styles.switchDesc}>{t('settings.trackStockDesc')}</Text>
             </View>
             <Switch
               value={enableStockTracking}
@@ -290,12 +320,12 @@ export const SettingsScreen = ({ navigation }) => {
 
           {enableStockTracking && (
             <Input
-              label="Low-Stock Alert Threshold"
+              label={t('settings.lowStockThresholdLabel')}
               value={lowStockThreshold}
               onChangeText={setLowStockThreshold}
               placeholder="5"
               keyboardType="number-pad"
-              helperText="Items with stock at or below this number trigger low-stock alerts"
+              helperText={t('settings.lowStockThresholdHelper')}
               containerStyle={{ marginTop: spacing.sm }}
             />
           )}
@@ -312,8 +342,8 @@ export const SettingsScreen = ({ navigation }) => {
               <HardDriveDownload size={24} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.backupNavTitle}>Backup & Restore (Excel / XLSX)</Text>
-              <Text style={styles.backupNavSub}>Export to Google Drive, share reports, or restore database</Text>
+              <Text style={styles.backupNavTitle}>{t('settings.backupTitle')}</Text>
+              <Text style={styles.backupNavSub}>{t('settings.backupSub')}</Text>
             </View>
           </View>
           <ChevronRight size={20} color={colors.textSecondary} />
@@ -323,13 +353,11 @@ export const SettingsScreen = ({ navigation }) => {
         <Card style={styles.demoCard}>
           <View style={styles.demoTopRow}>
             <Sparkles size={20} color={colors.primary} />
-            <Text style={styles.demoTitle}>Sample Product Catalog</Text>
+            <Text style={styles.demoTitle}>{t('settings.sampleCatalogTitle')}</Text>
           </View>
-          <Text style={styles.demoDesc}>
-            Load 10 realistic retail & kirana items (Tea, Oil, Atta, Soap, Dolo, Maggi, etc.) with real barcodes to test scanner & billing.
-          </Text>
+          <Text style={styles.demoDesc}>{t('settings.sampleCatalogDesc')}</Text>
           <Button
-            title="Load Sample Products"
+            title={t('settings.loadSampleBtn')}
             onPress={handleLoadDemoProducts}
             variant="secondary"
             size="md"
@@ -341,23 +369,17 @@ export const SettingsScreen = ({ navigation }) => {
         <Card style={styles.infoCard}>
           <View style={styles.infoHeaderRow}>
             <ShieldCheck size={20} color={colors.primary} />
-            <Text style={styles.infoTitle}>Smart Billing POS</Text>
-            <Badge label="v1.0.0 Offline" variant="primary" size="sm" style={{ marginLeft: 8 }} />
+            <Text style={styles.infoTitle}>{t('settings.appName')}</Text>
+            <Badge label={t('settings.versionBadge')} variant="primary" size="sm" style={{ marginLeft: 8 }} />
           </View>
-          <Text style={styles.infoText}>
-            • Architecture: 100% Offline-First (No internet required)
-          </Text>
-          <Text style={styles.infoText}>
-            • Local Database: WatermelonDB backed by native SQLite
-          </Text>
-          <Text style={styles.infoText}>
-            • Privacy: Zero external telemetry, cloud tracking, or remote servers
-          </Text>
+          <Text style={styles.infoText}>{t('settings.infoArch')}</Text>
+          <Text style={styles.infoText}>{t('settings.infoDb')}</Text>
+          <Text style={styles.infoText}>{t('settings.infoPrivacy')}</Text>
         </Card>
 
         {/* Save All Button */}
         <Button
-          title={saveSuccess ? 'Settings Saved ✓' : 'Save All Settings'}
+          title={saveSuccess ? t('settings.savedButton') : t('settings.saveButton')}
           onPress={handleSaveAll}
           variant="primary"
           size="lg"
@@ -433,6 +455,11 @@ const styles = StyleSheet.create({
   },
   chipTextActive: {
     color: colors.primary,
+  },
+  languageHelper: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 4,
   },
   switchRow: {
     flexDirection: 'row',

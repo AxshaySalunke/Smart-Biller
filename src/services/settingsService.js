@@ -24,6 +24,9 @@ export const DEFAULT_INVENTORY_SETTINGS = {
   lowStockThreshold: 5,
 };
 
+export const DEFAULT_LANGUAGE = 'en';
+export const SUPPORTED_LANGUAGES = ['en', 'hi'];
+
 class SettingsService {
   async getSetting(key, defaultValue = null) {
     try {
@@ -88,6 +91,16 @@ class SettingsService {
 
   async saveInventorySettings(settings) {
     return this.setSetting('inventory_settings', settings);
+  }
+
+  async getLanguage() {
+    const saved = await this.getSetting('app_language', DEFAULT_LANGUAGE);
+    return SUPPORTED_LANGUAGES.includes(saved) ? saved : DEFAULT_LANGUAGE;
+  }
+
+  async saveLanguage(language) {
+    const valid = SUPPORTED_LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE;
+    return this.setSetting('app_language', valid);
   }
 
   async getLastBackupInfo() {

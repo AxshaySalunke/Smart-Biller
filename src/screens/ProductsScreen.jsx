@@ -23,14 +23,10 @@ import {
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button, Badge, EmptyState } from '../components/common';
 import { productService } from '../services/productService';
-
-const SORT_OPTIONS = [
-  { id: 'name', label: 'Name (A-Z)' },
-  { id: 'price', label: 'Price (Low to High)' },
-  { id: 'stock', label: 'Stock (Low to High)' },
-];
+import { useTranslation } from '../i18n';
 
 export const ProductsScreen = ({ route, navigation }) => {
+  const { t, translateCategory, translateUnit } = useTranslation();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(['All']);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -83,19 +79,19 @@ export const ProductsScreen = ({ route, navigation }) => {
 
   const handleDeleteProduct = product => {
     Alert.alert(
-      'Delete Product',
-      `Are you sure you want to remove "${product.name}"? Historical bills will preserve this product's record.`,
+      t('products.deleteTitle'),
+      t('products.deleteMsg', { name: product.name }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               await productService.deleteProduct(product.id);
               loadData();
             } catch (err) {
-              Alert.alert('Error', err.message || 'Could not delete product');
+              Alert.alert(t('common.error'), err.message || t('products.deleteErr'));
             }
           },
         },
@@ -118,6 +114,7 @@ export const ProductsScreen = ({ route, navigation }) => {
   const renderProductItem = ({ item }) => {
     const isLowStock = (item.stockQuantity || 0) <= 5;
     const hasDiscount = item.mrp && item.mrp > item.sellingPrice;
+    const displayUnit = translateUnit(item.unit || 'pcs');
 
     return (
       <Card style={styles.productCard}>
@@ -125,7 +122,7 @@ export const ProductsScreen = ({ route, navigation }) => {
           <View style={{ flex: 1, marginRight: spacing.sm }}>
             <Text style={styles.productName}>{item.name}</Text>
             <View style={styles.tagsRow}>
-              <Badge label={item.category || 'General'} variant="primary" size="sm" />
+              <Badge label={translateCategory(item.category || 'General')} variant="primary" size="sm" />
               {item.barcode ? (
                 <Text style={styles.barcodeText}>{item.barcode}</Text>
               ) : null}
@@ -155,15 +152,17 @@ export const ProductsScreen = ({ route, navigation }) => {
           <View style={styles.priceContainer}>
             <Text style={styles.sellingPrice}>₹{Number(item.sellingPrice).toFixed(2)}</Text>
             {hasDiscount && (
-              <Text style={styles.mrpPrice}>MRP ₹{Number(item.mrp).toFixed(2)}</Text>
+              <Text style={styles.mrpPrice}>
+                {t('common.mrp')} ₹{Number(item.mrp).toFixed(2)}
+              </Text>
             )}
-            <Text style={styles.unitText}>/ {item.unit || 'pcs'}</Text>
+            <Text style={styles.unitText}>/ {displayUnit}</Text>
           </View>
 
           {/* Stock Status Badge */}
           <View style={styles.stockBadgeContainer}>
             <Badge
-              label={`Stock: ${item.stockQuantity} ${item.unit || 'pcs'}`}
+              label={`${t('common.stock')}: ${item.stockQuantity} ${displayUnit}`}
               variant={isLowStock ? 'warning' : 'success'}
               icon={isLowStock ? <AlertTriangle size={12} color="#92400E" /> : null}
             />
@@ -180,12 +179,14 @@ export const ProductsScreen = ({ route, navigation }) => {
         <View style={styles.topContainer}>
           <View style={styles.headerTitleRow}>
             <View>
-              <Text style={styles.pageTitle}>Product Catalog</Text>
-              <Text style={styles.pageSubtitle}>{products.length} products listed</Text>
+              <Text style={styles.pageTitle}>{t('products.title')}</Text>
+              <Text style={styles.pageSubtitle}>
+                {t('products.listedCount', { count: products.length })}
+              </Text>
             </View>
 
             <Button
-              title="Add Product"
+              title={t('products.addProduct')}
               onPress={() => navigation.navigate('AddEditProduct')}
               variant="primary"
               size="sm"
@@ -195,7 +196,7 @@ export const ProductsScreen = ({ route, navigation }) => {
 
           {/* Search Input */}
           <Input
-            placeholder="Search by name, barcode or brand..."
+            placeholder={t('products.searchPlaceholder')}
             value={searchQuery}
             onChangeText={setSearchQuery}
             onClear={() => setSearchQuery('')}
@@ -217,7 +218,7 @@ export const ProductsScreen = ({ route, navigation }) => {
                 onPress={() => setSelectedCategory(item)}
               >
                 <Text style={[styles.categoryChipText, selectedCategory === item && styles.categoryChipTextActive]}>
-                  {item}
+                  {translateCategory(item)}
                 </Text>
               </TouchableOpacity>
             )}
@@ -231,7 +232,7 @@ export const ProductsScreen = ({ route, navigation }) => {
             >
               <AlertTriangle size={14} color={showLowStockOnly ? '#92400E' : colors.textSecondary} />
               <Text style={[styles.filterToggleText, showLowStockOnly && styles.filterToggleTextActive]}>
-                Low Stock Only
+                {t('products.lowStockOnly')}
               </Text>
             </TouchableOpacity>
 
@@ -244,7 +245,11 @@ export const ProductsScreen = ({ route, navigation }) => {
             >
               <ArrowUpDown size={14} color={colors.primary} />
               <Text style={styles.sortToggleText}>
-                Sort: {sortBy === 'name' ? 'Name' : sortBy === 'price' ? 'Price' : 'Stock'}
+                {sortBy === 'name'
+                  ? t('products.sortName')
+                  : sortBy === 'price'
+                    ? t('products.sortPrice')
+                    : t('products.sortStock')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -261,13 +266,17 @@ export const ProductsScreen = ({ route, navigation }) => {
             !loading && (
               <EmptyState
                 icon={<Package size={36} color={colors.primary} />}
-                title={searchQuery ? 'No Products Found' : 'Catalog is Empty'}
+                title={searchQuery ? t('products.noProductsFound') : t('products.catalogEmpty')}
                 description={
                   searchQuery
-                    ? `No product matches "${searchQuery}". Check spelling or create a new product.`
-                    : 'Add products with prices, barcodes, and stock to start billing.'
+                    ? t('products.noMatchDesc', { query: searchQuery })
+                    : t('products.emptyDesc')
                 }
-                actionTitle={searchQuery ? 'Create This Product' : 'Load Sample Products'}
+                actionTitle={
+                  searchQuery
+                    ? t('products.createThisProduct')
+                    : t('products.loadSampleProducts')
+                }
                 onAction={
                   searchQuery
                     ? () => navigation.navigate('AddEditProduct', { initialBarcode: searchQuery })

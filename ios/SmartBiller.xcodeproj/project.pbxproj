@@ -9,9 +9,11 @@
 /* Begin PBXBuildFile section */
 		00E356F31AD99517003FC87E /* SmartBillerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 00E356F21AD99517003FC87E /* SmartBillerTests.m */; };
 		13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB01A68108700A75B9A /* AppDelegate.mm */; };
-		4A8F1C032D00000100000001 /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4A8F1C022D00000100000001 /* SceneDelegate.mm */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
+		4A8F1C032D00000100000001 /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4A8F1C022D00000100000001 /* SceneDelegate.mm */; };
+		4A8F1C062D00000100000001 /* InvoicePrintModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4A8F1C052D00000100000001 /* InvoicePrintModule.mm */; };
+		4A8F1C082D00000100000001 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4A8F1C072D00000100000001 /* WebKit.framework */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		9DAA74FDD0F0D7CF24DD26DB /* libPods-SmartBiller-SmartBillerTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = C4FF08070CE7AFC5E1436C4A /* libPods-SmartBiller-SmartBillerTests.a */; };
 		E1F32706741A7E8461E43E19 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D4F605671E8B61FEB396BFB9 /* PrivacyInfo.xcprivacy */; };
@@ -35,13 +37,16 @@
 		13B07F961A680F5B00A75B9A /* SmartBiller.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartBiller.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FAF1A68108700A75B9A /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = SmartBiller/AppDelegate.h; sourceTree = "<group>"; };
 		13B07FB01A68108700A75B9A /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = SmartBiller/AppDelegate.mm; sourceTree = "<group>"; };
-		4A8F1C012D00000100000001 /* SceneDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = SmartBiller/SceneDelegate.h; sourceTree = "<group>"; };
-		4A8F1C022D00000100000001 /* SceneDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = SceneDelegate.mm; path = SmartBiller/SceneDelegate.mm; sourceTree = "<group>"; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = SmartBiller/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = SmartBiller/Info.plist; sourceTree = "<group>"; };
 		13B07FB71A68108700A75B9A /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = main.m; path = SmartBiller/main.m; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = SmartBiller/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		29F02ECCF01BCAF0F77E5629 /* libPods-SmartBiller.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SmartBiller.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A8F1C012D00000100000001 /* SceneDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = SmartBiller/SceneDelegate.h; sourceTree = "<group>"; };
+		4A8F1C022D00000100000001 /* SceneDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = SceneDelegate.mm; path = SmartBiller/SceneDelegate.mm; sourceTree = "<group>"; };
+		4A8F1C042D00000100000001 /* InvoicePrintModule.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = InvoicePrintModule.h; path = SmartBiller/InvoicePrintModule.h; sourceTree = "<group>"; };
+		4A8F1C052D00000100000001 /* InvoicePrintModule.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = InvoicePrintModule.mm; path = SmartBiller/InvoicePrintModule.mm; sourceTree = "<group>"; };
+		4A8F1C072D00000100000001 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = SmartBiller/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		C4FF08070CE7AFC5E1436C4A /* libPods-SmartBiller-SmartBillerTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SmartBiller-SmartBillerTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D14DD5F2C2E8A9C466B32DCC /* Pods-SmartBiller.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SmartBiller.debug.xcconfig"; path = "Target Support Files/Pods-SmartBiller/Pods-SmartBiller.debug.xcconfig"; sourceTree = "<group>"; };
@@ -65,6 +70,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4A8F1C082D00000100000001 /* WebKit.framework in Frameworks */,
 				EDB200B9AB9FAD07178A32F7 /* libPods-SmartBiller.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -96,6 +102,8 @@
 				13B07FB01A68108700A75B9A /* AppDelegate.mm */,
 				4A8F1C012D00000100000001 /* SceneDelegate.h */,
 				4A8F1C022D00000100000001 /* SceneDelegate.mm */,
+				4A8F1C042D00000100000001 /* InvoicePrintModule.h */,
+				4A8F1C052D00000100000001 /* InvoicePrintModule.mm */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -110,6 +118,7 @@
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
+				4A8F1C072D00000100000001 /* WebKit.framework */,
 				29F02ECCF01BCAF0F77E5629 /* libPods-SmartBiller.a */,
 				C4FF08070CE7AFC5E1436C4A /* libPods-SmartBiller-SmartBillerTests.a */,
 			);
@@ -284,13 +293,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller/Pods-SmartBiller-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller/Pods-SmartBiller-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -327,13 +332,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller/Pods-SmartBiller-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller/Pods-SmartBiller-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -348,13 +349,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller-SmartBillerTests/Pods-SmartBiller-SmartBillerTests-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller-SmartBillerTests/Pods-SmartBiller-SmartBillerTests-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -391,13 +388,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller-SmartBillerTests/Pods-SmartBiller-SmartBillerTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SmartBiller-SmartBillerTests/Pods-SmartBiller-SmartBillerTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -421,6 +414,7 @@
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
 				4A8F1C032D00000100000001 /* SceneDelegate.mm in Sources */,
+				4A8F1C062D00000100000001 /* InvoicePrintModule.mm in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -614,7 +608,10 @@
 					"-DFOLLY_CFG_NO_COROUTINES=1",
 					"-DFOLLY_HAVE_CLOCK_GETTIME=1",
 				);
-				OTHER_LDFLAGS = "$(inherited)  ";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
 				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
@@ -687,7 +684,10 @@
 					"-DFOLLY_CFG_NO_COROUTINES=1",
 					"-DFOLLY_HAVE_CLOCK_GETTIME=1",
 				);
-				OTHER_LDFLAGS = "$(inherited)  ";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
 				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				USE_HERMES = true;

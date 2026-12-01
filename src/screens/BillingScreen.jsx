@@ -37,8 +37,10 @@ import {
   formatUnitPrice,
 } from '../utils/units';
 import { ScannerModal } from './ScannerModal';
+import { useTranslation } from '../i18n';
 
 export const BillingScreen = ({ route, navigation }) => {
+  const { t, translateCategory, translateUnit } = useTranslation();
   // Cart state
   const [cart, setCart] = useState([]);
   const [billDiscount, setBillDiscount] = useState('0');
@@ -271,19 +273,19 @@ export const BillingScreen = ({ route, navigation }) => {
   const handleAddManualItem = () => {
     const trimmedName = manualName.trim();
     if (!trimmedName) {
-      setManualError('Please enter an item name');
+      setManualError(t('billing.errItemName'));
       return;
     }
 
     const parsedPrice = Number(manualPrice);
     if (manualPrice.trim() === '' || Number.isNaN(parsedPrice) || parsedPrice < 0) {
-      setManualError('Please enter a valid price');
+      setManualError(t('billing.errValidPrice'));
       return;
     }
 
     const parsedQty = Number(manualQty);
     if (manualQty.trim() === '' || Number.isNaN(parsedQty) || parsedQty <= 0) {
-      setManualError('Quantity must be greater than 0');
+      setManualError(t('billing.errQtyGreaterZero'));
       return;
     }
 
@@ -551,10 +553,10 @@ export const BillingScreen = ({ route, navigation }) => {
   // Clear entire cart with confirmation
   const handleClearCart = () => {
     if (cart.length === 0) return;
-    Alert.alert('Clear Cart', 'Are you sure you want to remove all items from the current bill?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('billing.clearCartTitle'), t('billing.clearCartMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Clear All',
+        text: t('billing.clearAll'),
         style: 'destructive',
         onPress: resetBillState,
       },
@@ -564,7 +566,7 @@ export const BillingScreen = ({ route, navigation }) => {
   // Navigate to dedicated payment screen
   const handleProceedToPayment = () => {
     if (cart.length === 0) {
-      Alert.alert('Empty Cart', 'Please add products before proceeding to payment.');
+      Alert.alert(t('billing.emptyCartTitle'), t('billing.emptyCartMsg'));
       return;
     }
 
@@ -601,7 +603,7 @@ export const BillingScreen = ({ route, navigation }) => {
           {/* Search Input */}
           <View style={styles.searchContainer}>
             <Input
-              placeholder="Search catalog..."
+              placeholder={t('billing.searchPlaceholder')}
               value={searchQuery}
               onChangeText={setSearchQuery}
               onClear={() => setSearchQuery('')}
@@ -619,6 +621,7 @@ export const BillingScreen = ({ route, navigation }) => {
                   keyboardShouldPersistTaps="handled"
                   renderItem={({ item }) => {
                     const productUnit = item.unit || 'pcs';
+                    const displayProductUnit = translateUnit(productUnit);
                     return (
                       <TouchableOpacity
                         style={styles.searchResultRow}
@@ -630,14 +633,14 @@ export const BillingScreen = ({ route, navigation }) => {
                           </Text>
                           <Text style={styles.searchResultMeta} numberOfLines={1}>
                             {item.barcode ? `${item.barcode} • ` : ''}
-                            {item.category} • Stock: {item.stockQuantity} {productUnit}
+                            {translateCategory(item.category)} • {t('common.stock')}: {item.stockQuantity} {displayProductUnit}
                           </Text>
                         </View>
                         <View style={styles.searchResultRight}>
                           <Text style={styles.searchResultPrice}>
                             ₹{Number(item.sellingPrice).toFixed(2)}
                           </Text>
-                          <Text style={styles.searchResultUnit}>/ {productUnit}</Text>
+                          <Text style={styles.searchResultUnit}>/ {displayProductUnit}</Text>
                         </View>
                         <View style={styles.addIconCircle}>
                           <Plus size={16} color={colors.primary} />
@@ -657,7 +660,7 @@ export const BillingScreen = ({ route, navigation }) => {
             activeOpacity={0.8}
           >
             <QrCode size={18} color={colors.textInverse} />
-            <Text style={styles.scannerButtonText}>Scan Product</Text>
+            <Text style={styles.scannerButtonText}>{t('billing.scanProduct')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -676,15 +679,13 @@ export const BillingScreen = ({ route, navigation }) => {
                     <Plus size={18} color={colors.primary} />
                   </View>
                   <View style={styles.manualHeaderTextWrap}>
-                    <Text style={styles.manualCardTitle}>Add Product Manually</Text>
-                    <Text style={styles.manualCardSubtitle}>
-                      Enter item details below, search catalog, or tap Scan Product above
-                    </Text>
+                    <Text style={styles.manualCardTitle}>{t('billing.addManualTitle')}</Text>
+                    <Text style={styles.manualCardSubtitle}>{t('billing.addManualSubtitle')}</Text>
                   </View>
                 </View>
                 {cart.length > 0 && (
                   <TouchableOpacity onPress={() => setShowManualForm(false)}>
-                    <Text style={styles.manualHideText}>Hide</Text>
+                    <Text style={styles.manualHideText}>{t('common.hide')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -697,8 +698,8 @@ export const BillingScreen = ({ route, navigation }) => {
 
               <View style={styles.manualNameWrapper}>
                 <Input
-                  label="Product / Item Name *"
-                  placeholder="e.g. Milk, Loose Sugar, Carry Bag"
+                  label={t('billing.productNameLabel')}
+                  placeholder={t('billing.productNamePlaceholder')}
                   value={manualName}
                   onChangeText={handleManualNameChange}
                   onClear={() => handleManualNameChange('')}
@@ -713,6 +714,7 @@ export const BillingScreen = ({ route, navigation }) => {
                     >
                       {manualSuggestions.map(item => {
                         const productUnit = item.unit || 'pcs';
+                        const displayProductUnit = translateUnit(productUnit);
                         return (
                           <TouchableOpacity
                             key={item.id}
@@ -725,14 +727,14 @@ export const BillingScreen = ({ route, navigation }) => {
                               </Text>
                               <Text style={styles.searchResultMeta} numberOfLines={1}>
                                 {item.barcode ? `${item.barcode} • ` : ''}
-                                {item.category} • Stock: {item.stockQuantity} {productUnit}
+                                {translateCategory(item.category)} • {t('common.stock')}: {item.stockQuantity} {displayProductUnit}
                               </Text>
                             </View>
                             <View style={styles.searchResultRight}>
                               <Text style={styles.searchResultPrice}>
                                 ₹{Number(item.sellingPrice).toFixed(2)}
                               </Text>
-                              <Text style={styles.searchResultUnit}>/ {productUnit}</Text>
+                              <Text style={styles.searchResultUnit}>/ {displayProductUnit}</Text>
                             </View>
                           </TouchableOpacity>
                         );
@@ -744,8 +746,8 @@ export const BillingScreen = ({ route, navigation }) => {
 
               <View style={styles.manualRow}>
                 <Input
-                  label={`Price / ${manualUnit || 'pcs'} (₹) *`}
-                  placeholder="0.00"
+                  label={t('billing.pricePerUnitLabel', { unit: translateUnit(manualUnit || 'pcs') })}
+                  placeholder={t('billing.pricePlaceholder')}
                   value={manualPrice}
                   onChangeText={updateManualField(setManualPrice)}
                   keyboardType="decimal-pad"
@@ -754,10 +756,10 @@ export const BillingScreen = ({ route, navigation }) => {
                 <Input
                   label={
                     isPieceUnit(manualUnit)
-                      ? `Count (${manualUnit || 'pcs'}) *`
-                      : `Quantity (${manualUnit || 'pcs'}) *`
+                      ? t('billing.countLabel', { unit: translateUnit(manualUnit || 'pcs') })
+                      : t('billing.quantityLabel', { unit: translateUnit(manualUnit || 'pcs') })
                   }
-                  placeholder="1"
+                  placeholder={t('billing.quantityPlaceholder')}
                   value={manualQty}
                   onChangeText={handleManualQtyChange}
                   keyboardType={isPieceUnit(manualUnit) ? 'number-pad' : 'decimal-pad'}
@@ -766,14 +768,15 @@ export const BillingScreen = ({ route, navigation }) => {
               </View>
 
               <Text style={styles.manualUnitLabel}>
-                Unit
+                {t('billing.unitLabel')}
                 {selectedManualProduct?.unit
-                  ? ` (Product unit: ${selectedManualProduct.unit})`
-                  : ' (All units)'}
+                  ? t('billing.productUnitHint', { unit: translateUnit(selectedManualProduct.unit) })
+                  : t('billing.allUnitsHint')}
               </Text>
               <View style={styles.manualUnitRow}>
                 {availableManualUnits.map(u => {
                   const active = manualUnit === u;
+                  const unitLabel = translateUnit(u) || getUnitChipLabel(u);
                   return (
                     <TouchableOpacity
                       key={u}
@@ -781,7 +784,7 @@ export const BillingScreen = ({ route, navigation }) => {
                       onPress={() => handleSelectManualUnit(u)}
                     >
                       <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
-                        {getUnitChipLabel(u)}
+                        {unitLabel}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -789,7 +792,7 @@ export const BillingScreen = ({ route, navigation }) => {
               </View>
 
               <Button
-                title="Add to Bill"
+                title={t('billing.addToBill')}
                 onPress={handleAddManualItem}
                 variant="primary"
                 size="md"
@@ -802,7 +805,9 @@ export const BillingScreen = ({ route, navigation }) => {
             <>
               {/* Cart Header */}
               <View style={styles.cartHeaderRow}>
-                <Text style={styles.cartSectionTitle}>Items in Bill ({cart.length})</Text>
+                <Text style={styles.cartSectionTitle}>
+                  {t('billing.itemsInBill', { count: cart.length })}
+                </Text>
                 <View style={styles.cartHeaderActions}>
                   {!showManualForm && (
                     <TouchableOpacity
@@ -810,11 +815,11 @@ export const BillingScreen = ({ route, navigation }) => {
                       onPress={() => setShowManualForm(true)}
                     >
                       <Plus size={14} color={colors.primary} />
-                      <Text style={styles.addManualChipText}>Add Manually</Text>
+                      <Text style={styles.addManualChipText}>{t('billing.addManually')}</Text>
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity onPress={handleClearCart}>
-                    <Text style={styles.clearCartText}>Clear All</Text>
+                    <Text style={styles.clearCartText}>{t('billing.clearAll')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -823,6 +828,8 @@ export const BillingScreen = ({ route, navigation }) => {
               {cart.map((item, index) => {
                 const itemUnit = item.unit || 'pcs';
                 const displayUnit = getCanonicalDisplayUnit(itemUnit);
+                const localizedDisplayUnit = translateUnit(displayUnit);
+                const localizedItemUnit = translateUnit(itemUnit);
                 const isConvertedDisplay = displayUnit !== itemUnit;
                 const displayQty = isConvertedDisplay
                   ? convertQuantity(item.quantity, itemUnit, displayUnit)
@@ -842,13 +849,13 @@ export const BillingScreen = ({ route, navigation }) => {
                         <View style={styles.itemTitleRow}>
                           <Text style={styles.itemName}>{item.name}</Text>
                           <View style={styles.itemUnitBadge}>
-                            <Text style={styles.itemUnitBadgeText}>{displayUnit}</Text>
+                            <Text style={styles.itemUnitBadgeText}>{localizedDisplayUnit}</Text>
                           </View>
                         </View>
                         <Text style={styles.itemMeta}>
-                          {isConvertedDisplay ? `${formatQuantity(displayQty)} ${displayUnit} • ` : ''}
-                          ₹{formatUnitPrice(displayUnitPrice)} / {displayUnit}
-                          {item.taxPercentage > 0 ? ` • GST ${item.taxPercentage}%` : ''}
+                          {isConvertedDisplay ? `${formatQuantity(displayQty)} ${localizedDisplayUnit} • ` : ''}
+                          ₹{formatUnitPrice(displayUnitPrice)} / {localizedDisplayUnit}
+                          {item.taxPercentage > 0 ? ` • ${t('common.gstTax')} ${item.taxPercentage}%` : ''}
                         </Text>
                       </View>
 
@@ -875,6 +882,7 @@ export const BillingScreen = ({ route, navigation }) => {
                       >
                         {selectableUnits.map(u => {
                           const active = itemUnit === u;
+                          const unitLabel = translateUnit(u) || getUnitChipLabel(u);
                           return (
                             <TouchableOpacity
                               key={u}
@@ -887,7 +895,7 @@ export const BillingScreen = ({ route, navigation }) => {
                                   active && styles.cartUnitChipTextActive,
                                 ]}
                               >
-                                {getUnitChipLabel(u)}
+                                {unitLabel}
                               </Text>
                             </TouchableOpacity>
                           );
@@ -914,7 +922,7 @@ export const BillingScreen = ({ route, navigation }) => {
                             selectTextOnFocus
                             style={styles.stepQtyInput}
                           />
-                          <Text style={styles.stepUnit}>{itemUnit}</Text>
+                          <Text style={styles.stepUnit}>{localizedItemUnit}</Text>
                         </View>
                         <TouchableOpacity
                           style={styles.stepBtn}
@@ -928,7 +936,7 @@ export const BillingScreen = ({ route, navigation }) => {
                       {billingSettings.allowItemDiscount !== false && (
                         <View style={styles.itemDiscountWrapper}>
                           <Tag size={14} color={colors.textSecondary} style={{ marginRight: 4 }} />
-                          <Text style={styles.discLabel}>Disc ₹:</Text>
+                          <Text style={styles.discLabel}>{t('billing.discLabel')}</Text>
                           <Input
                             placeholder="0"
                             value={item.discount ? String(item.discount) : ''}
@@ -953,12 +961,12 @@ export const BillingScreen = ({ route, navigation }) => {
           <View style={[styles.bottomBar, shadows.modal]}>
             <View style={styles.summaryBreakdown}>
               <View style={styles.summaryLine}>
-                <Text style={styles.summaryLabel}>Subtotal:</Text>
+                <Text style={styles.summaryLabel}>{t('billing.subtotalLabel')}</Text>
                 <Text style={styles.summaryValue}>₹{billSummary.subtotal.toFixed(2)}</Text>
               </View>
               {billSummary.itemDiscountTotal + billSummary.billDiscount > 0 && (
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>Total Discounts:</Text>
+                  <Text style={styles.summaryLabel}>{t('billing.totalDiscountsLabel')}</Text>
                   <Text style={[styles.summaryValue, { color: colors.danger }]}>
                     -₹{(billSummary.itemDiscountTotal + billSummary.billDiscount).toFixed(2)}
                   </Text>
@@ -966,7 +974,7 @@ export const BillingScreen = ({ route, navigation }) => {
               )}
               {billSummary.taxTotal > 0 && (
                 <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>GST / Tax:</Text>
+                  <Text style={styles.summaryLabel}>{t('billing.gstTaxLabel')}</Text>
                   <Text style={styles.summaryValue}>+₹{billSummary.taxTotal.toFixed(2)}</Text>
                 </View>
               )}
@@ -974,12 +982,12 @@ export const BillingScreen = ({ route, navigation }) => {
 
             <View style={styles.checkoutActionRow}>
               <View style={styles.grandTotalContainer}>
-                <Text style={styles.grandTotalSub}>TOTAL PAYABLE</Text>
+                <Text style={styles.grandTotalSub}>{t('billing.totalPayable')}</Text>
                 <Text style={styles.grandTotalText}>₹{billSummary.finalAmount.toFixed(2)}</Text>
               </View>
 
               <Button
-                title="Proceed to Payment"
+                title={t('billing.proceedToPayment')}
                 onPress={handleProceedToPayment}
                 variant="primary"
                 size="lg"

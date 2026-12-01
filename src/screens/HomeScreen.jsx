@@ -27,11 +27,13 @@ import { Card, Button, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { productService } from '../services/productService';
 import { settingsService } from '../services/settingsService';
+import { useTranslation } from '../i18n';
 
 export const HomeScreen = ({ navigation }) => {
+  const { t, translatePaymentMethod } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [shopName, setShopName] = useState('Smart Retail');
+  const [shopName, setShopName] = useState('');
   const [stats, setStats] = useState({
     todaySales: 0,
     todayCount: 0,
@@ -94,12 +96,12 @@ export const HomeScreen = ({ navigation }) => {
         {/* Header / Store Greeting */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>Welcome back 👋</Text>
-            <Text style={styles.storeName}>{shopName}</Text>
+            <Text style={styles.greeting}>{t('home.greeting')}</Text>
+            <Text style={styles.storeName}>{shopName || t('home.defaultShopName')}</Text>
           </View>
           <View style={styles.statusBadge}>
             <View style={styles.onlineDot} />
-            <Text style={styles.statusText}>Offline Mode Active</Text>
+            <Text style={styles.statusText}>{t('home.offlineActive')}</Text>
           </View>
         </View>
 
@@ -107,7 +109,7 @@ export const HomeScreen = ({ navigation }) => {
         <Card style={styles.heroCard}>
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.heroLabel}>TODAY'S TOTAL SALES</Text>
+              <Text style={styles.heroLabel}>{t('home.todaysTotalSales')}</Text>
               <Text style={styles.heroAmount}>₹{stats.todaySales.toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.heroIconBadge}>
@@ -118,17 +120,17 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
               <Text style={styles.statValue}>{stats.todayCount}</Text>
-              <Text style={styles.statLabel}>Bills Generated</Text>
+              <Text style={styles.statLabel}>{t('home.billsGenerated')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
               <Text style={styles.statValue}>₹{stats.averageBill}</Text>
-              <Text style={styles.statLabel}>Avg. Bill Size</Text>
+              <Text style={styles.statLabel}>{t('home.avgBillSize')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
               <Text style={styles.statValue}>{stats.totalProducts}</Text>
-              <Text style={styles.statLabel}>Products in Catalog</Text>
+              <Text style={styles.statLabel}>{t('home.productsInCatalog')}</Text>
             </View>
           </View>
         </Card>
@@ -145,9 +147,11 @@ export const HomeScreen = ({ navigation }) => {
             </View>
             <View style={styles.alertTextWrapper}>
               <Text style={styles.alertTitle}>
-                {stats.lowStockCount} {stats.lowStockCount === 1 ? 'Product' : 'Products'} Low on Stock
+                {stats.lowStockCount === 1
+                  ? t('home.lowStockCountSingle')
+                  : t('home.lowStockCountPlural', { count: stats.lowStockCount })}
               </Text>
-              <Text style={styles.alertSubtitle}>Tap to review inventory and restock</Text>
+              <Text style={styles.alertSubtitle}>{t('home.lowStockSubtitle')}</Text>
             </View>
             <ChevronRight size={18} color="#B45309" />
           </TouchableOpacity>
@@ -158,13 +162,11 @@ export const HomeScreen = ({ navigation }) => {
           <Card style={styles.demoCard}>
             <View style={styles.demoHeader}>
               <Sparkles size={20} color={colors.primary} />
-              <Text style={styles.demoTitle}>Quick Start with Sample Retail Catalog</Text>
+              <Text style={styles.demoTitle}>{t('home.demoTitle')}</Text>
             </View>
-            <Text style={styles.demoDesc}>
-              Load sample grocery & Kirana products (with realistic EAN barcodes, MRP, taxes, and prices) to test the app immediately.
-            </Text>
+            <Text style={styles.demoDesc}>{t('home.demoDesc')}</Text>
             <Button
-              title="Load Sample Products"
+              title={t('home.loadSampleProducts')}
               onPress={handleLoadDemoData}
               variant="secondary"
               size="sm"
@@ -174,7 +176,7 @@ export const HomeScreen = ({ navigation }) => {
         )}
 
         {/* Quick Actions Grid */}
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <Text style={styles.sectionTitle}>{t('home.quickActions')}</Text>
         <View style={styles.quickGrid}>
           {/* New Bill */}
           <TouchableOpacity
@@ -185,8 +187,8 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: '#FFFFFF' }]}>
               <ShoppingCart size={24} color={colors.primary} />
             </View>
-            <Text style={styles.quickCardPrimaryTitle}>New Bill</Text>
-            <Text style={styles.quickCardPrimarySub}>Start checkout</Text>
+            <Text style={styles.quickCardPrimaryTitle}>{t('home.newBill')}</Text>
+            <Text style={styles.quickCardPrimarySub}>{t('home.startCheckout')}</Text>
           </TouchableOpacity>
 
           {/* Scan Barcode */}
@@ -198,8 +200,8 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: colors.primarySubtle }]}>
               <QrCode size={22} color={colors.primary} />
             </View>
-            <Text style={styles.quickTitle}>Scan Barcode</Text>
-            <Text style={styles.quickSub}>Camera scanner</Text>
+            <Text style={styles.quickTitle}>{t('home.scanBarcode')}</Text>
+            <Text style={styles.quickSub}>{t('home.cameraScanner')}</Text>
           </TouchableOpacity>
 
           {/* Add Product */}
@@ -211,8 +213,8 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: '#FEF3C7' }]}>
               <PackagePlus size={22} color="#B45309" />
             </View>
-            <Text style={styles.quickTitle}>Add Product</Text>
-            <Text style={styles.quickSub}>New item</Text>
+            <Text style={styles.quickTitle}>{t('home.addProduct')}</Text>
+            <Text style={styles.quickSub}>{t('home.newItem')}</Text>
           </TouchableOpacity>
 
           {/* Product Catalog */}
@@ -224,8 +226,8 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: '#E0E7FF' }]}>
               <Package size={22} color="#4338CA" />
             </View>
-            <Text style={styles.quickTitle}>Catalog</Text>
-            <Text style={styles.quickSub}>Search & inventory</Text>
+            <Text style={styles.quickTitle}>{t('home.catalog')}</Text>
+            <Text style={styles.quickSub}>{t('home.searchInventory')}</Text>
           </TouchableOpacity>
 
           {/* Sales History */}
@@ -237,8 +239,8 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: '#F3E8FF' }]}>
               <Clock size={22} color="#7E22CE" />
             </View>
-            <Text style={styles.quickTitle}>Sales History</Text>
-            <Text style={styles.quickSub}>Invoices & receipts</Text>
+            <Text style={styles.quickTitle}>{t('home.salesHistory')}</Text>
+            <Text style={styles.quickSub}>{t('home.invoicesReceipts')}</Text>
           </TouchableOpacity>
 
           {/* Backup Excel */}
@@ -250,25 +252,25 @@ export const HomeScreen = ({ navigation }) => {
             <View style={[styles.quickIconCircle, { backgroundColor: '#CCFBF1' }]}>
               <HardDriveDownload size={22} color="#0F766E" />
             </View>
-            <Text style={styles.quickTitle}>Excel Backup</Text>
-            <Text style={styles.quickSub}>Export data</Text>
+            <Text style={styles.quickTitle}>{t('home.excelBackup')}</Text>
+            <Text style={styles.quickSub}>{t('home.exportData')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Recent Transactions Section */}
         <View style={styles.recentHeaderRow}>
-          <Text style={styles.sectionTitle}>Recent Invoices</Text>
+          <Text style={styles.sectionTitle}>{t('home.recentInvoices')}</Text>
           <TouchableOpacity onPress={() => navigation.navigate('History')}>
-            <Text style={styles.seeAllText}>View All</Text>
+            <Text style={styles.seeAllText}>{t('home.viewAll')}</Text>
           </TouchableOpacity>
         </View>
 
         {stats.recentBills.length === 0 ? (
           <EmptyState
             icon={<Receipt size={32} color={colors.primary} />}
-            title="No Sales Today Yet"
-            description="Create your first bill to see live revenue statistics and transaction summaries."
-            actionTitle="Start New Bill"
+            title={t('home.noSalesTitle')}
+            description={t('home.noSalesDesc')}
+            actionTitle={t('home.startNewBill')}
             onAction={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
           />
         ) : (
@@ -294,7 +296,11 @@ export const HomeScreen = ({ navigation }) => {
               <View style={styles.transRight}>
                 <Text style={styles.transAmount}>₹{Number(bill.finalAmount).toFixed(2)}</Text>
                 <Badge
-                  label={bill.paymentStatus === 'cancelled' ? 'CANCELLED' : (bill.paymentMethod || 'CASH').toUpperCase()}
+                  label={
+                    bill.paymentStatus === 'cancelled'
+                      ? t('paymentMethods.cancelled')
+                      : translatePaymentMethod(bill.paymentMethod || 'cash')
+                  }
                   variant={bill.paymentStatus === 'cancelled' ? 'danger' : 'success'}
                   size="sm"
                 />
