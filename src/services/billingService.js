@@ -355,6 +355,25 @@ class BillingService {
       const todayCount = todayBills.length;
       const averageBill = todayCount > 0 ? toRupees(Math.round(todaySalesPaise / todayCount)) : 0;
 
+      let todayUpiPaise = 0;
+      let todayCashPaise = 0;
+      let todayOtherPaise = 0;
+      todayBills.forEach(b => {
+        const method = (b.paymentMethod || 'cash').toLowerCase();
+        const amtPaise = toPaise(b.finalAmount);
+        if (method === 'upi') {
+          todayUpiPaise += amtPaise;
+        } else if (method === 'cash') {
+          todayCashPaise += amtPaise;
+        } else {
+          todayOtherPaise += amtPaise;
+        }
+      });
+
+      const pendingBills = await this.getBillsCollection()
+        .query(Q.where('payment_status', 'pending'))
+        .fetch();
+
       // Products count & low stock
       const allProducts = await this.getProductsCollection().query().fetch();
       const totalProducts = allProducts.length;
@@ -372,6 +391,10 @@ class BillingService {
         todaySales,
         todayCount,
         averageBill,
+        todayUpiSales: toRupees(todayUpiPaise),
+        todayCashSales: toRupees(todayCashPaise),
+        todayOtherSales: toRupees(todayOtherPaise),
+        dueCount: pendingBills.length,
         totalProducts,
         lowStockCount: lowStockProducts.length,
         lowStockProducts,
@@ -383,6 +406,10 @@ class BillingService {
         todaySales: 0,
         todayCount: 0,
         averageBill: 0,
+        todayUpiSales: 0,
+        todayCashSales: 0,
+        todayOtherSales: 0,
+        dueCount: 0,
         totalProducts: 0,
         lowStockCount: 0,
         lowStockProducts: [],

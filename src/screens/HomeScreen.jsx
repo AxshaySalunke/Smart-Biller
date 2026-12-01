@@ -7,27 +7,33 @@ import {
   RefreshControl,
   TouchableOpacity,
   SafeAreaView,
+  Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  ShoppingCart,
-  QrCode,
-  PackagePlus,
-  Package,
-  Clock,
-  HardDriveDownload,
-  AlertTriangle,
-  TrendingUp,
+  ScanLine,
+  Bell,
+  Plus,
+  BadgePlus,
   Receipt,
   ChevronRight,
   Sparkles,
 } from 'lucide-react-native';
 import { colors, spacing, typography, radii, shadows } from '../theme';
-import { Card, Button, Badge, EmptyState } from '../components/common';
+import { Card, Button, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { productService } from '../services/productService';
 import { settingsService } from '../services/settingsService';
 import { useTranslation } from '../i18n';
+
+const formatRupeeAmount = value => {
+  const num = Number(value) || 0;
+  const hasDecimals = Math.abs(num % 1) > 0.001;
+  return num.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+};
 
 export const HomeScreen = ({ navigation }) => {
   const { t, translatePaymentMethod } = useTranslation();
@@ -38,6 +44,10 @@ export const HomeScreen = ({ navigation }) => {
     todaySales: 0,
     todayCount: 0,
     averageBill: 0,
+    todayUpiSales: 0,
+    todayCashSales: 0,
+    todayOtherSales: 0,
+    dueCount: 0,
     totalProducts: 0,
     lowStockCount: 0,
     lowStockProducts: [],
@@ -85,75 +95,249 @@ export const HomeScreen = ({ navigation }) => {
     }
   };
 
+  const handleBellPress = () => {
+    if (stats.lowStockCount > 0) {
+      navigation.navigate('Products', { filter: 'low_stock' });
+    } else {
+      Alert.alert(t('home.stockAlertTitle'), t('home.allStockHealthyMsg'));
+    }
+  };
+
+  const formatBillTimestamp = timestamp => {
+    if (!timestamp) {
+      return '';
+    }
+    const billDate = new Date(timestamp);
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+    const startOfBillDay = new Date(
+      billDate.getFullYear(),
+      billDate.getMonth(),
+      billDate.getDate()
+    ).getTime();
+
+    let dayLabel;
+    if (startOfBillDay === startOfToday) {
+      dayLabel = t('home.today');
+    } else if (startOfBillDay === startOfYesterday) {
+      dayLabel = t('home.yesterday');
+    } else {
+      dayLabel = billDate.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+      });
+    }
+
+    const timeLabel = billDate.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    return `${dayLabel}, ${timeLabel}`;
+  };
+
+  const getMethodPillStyle = method => {
+    const clean = (method || 'cash').toLowerCase();
+    if (clean === 'card') {
+      return {
+        box: styles.methodBoxBlue,
+        text: styles.methodTextBlue,
+      };
+    }
+    if (clean === 'other' || clean === 'credit') {
+      return {
+        box: styles.methodBoxAmber,
+        text: styles.methodTextAmber,
+      };
+    }
+    return {
+      box: styles.methodBoxGreen,
+      text: styles.methodTextGreen,
+    };
+  };
+
+  const getStatusBadgeConfig = status => {
+    const clean = (status || 'paid').toLowerCase();
+    if (clean === 'cancelled') {
+      return {
+        label: t('home.statusCancelled'),
+        pill: styles.statusPillDanger,
+        text: styles.statusTextDanger,
+      };
+    }
+    if (clean === 'pending') {
+      return {
+        label: t('home.statusPending'),
+        pill: styles.statusPillAmber,
+        text: styles.statusTextAmber,
+      };
+    }
+    return {
+      label: t('home.statusPaid'),
+      pill: styles.statusPillGreen,
+      text: styles.statusTextGreen,
+    };
+  };
+
+  const firstLowStockName = stats.lowStockProducts?.[0]?.name || '';
+  const lowStockBannerLabel = firstLowStockName
+    ? stats.lowStockCount === 1
+      ? t('home.lowStockBannerWithItemSingle', { item: firstLowStockName })
+      : t('home.lowStockBannerWithItemPlural', {
+          count: stats.lowStockCount,
+          item: firstLowStockName,
+        })
+    : stats.lowStockCount === 1
+      ? t('home.lowStockBannerSingle')
+      : t('home.lowStockBannerPlural', { count: stats.lowStockCount });
+
+  const billsPillLabel =
+    stats.todayCount === 1
+      ? t('home.billsPillSingle')
+      : t('home.billsPillPlural', { count: stats.todayCount });
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+        }
       >
-        {/* Header / Store Greeting */}
+        {/* Top Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>{t('home.greeting')}</Text>
-            <Text style={styles.storeName}>{shopName || t('home.defaultShopName')}</Text>
+          <View style={styles.headerLeft}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>MJ</Text>
+            </View>
+            <View style={styles.headerTextWrap}>
+              <View style={styles.brandRow}>
+                <Text style={styles.brandTitle}>{t('home.brandName')}</Text>
+                <Text style={styles.brandDot}> • </Text>
+                <Text style={styles.storeName} numberOfLines={1}>
+                  {shopName || t('home.defaultShopName')}
+                </Text>
+              </View>
+              <Text style={styles.greeting}>{t('home.greeting')}</Text>
+            </View>
           </View>
-          <View style={styles.statusBadge}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.statusText}>{t('home.offlineActive')}</Text>
+
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerIconBtn}
+              onPress={() => navigation.navigate('Billing', { openScanner: true })}
+              activeOpacity={0.8}
+            >
+              <ScanLine size={20} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.headerIconBtn, styles.headerBellBtn]}
+              onPress={handleBellPress}
+              activeOpacity={0.8}
+            >
+              <Bell size={20} color={colors.textSecondary} />
+              {stats.lowStockCount > 0 && <View style={styles.bellDot} />}
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Sales Hero Card */}
-        <Card style={styles.heroCard}>
-          <View style={styles.heroTop}>
-            <View>
-              <Text style={styles.heroLabel}>{t('home.todaysTotalSales')}</Text>
-              <Text style={styles.heroAmount}>₹{stats.todaySales.toLocaleString('en-IN')}</Text>
+        {/* Today's Sale Hero Card */}
+        <View style={[styles.heroCard, shadows.card]}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.todayPill}>
+              <View style={styles.todayDot} />
+              <Text style={styles.todayPillText}>{t('home.todaysSale')}</Text>
             </View>
-            <View style={styles.heroIconBadge}>
-              <TrendingUp size={28} color={colors.primary} />
-            </View>
+
+            <TouchableOpacity
+              style={styles.billsPill}
+              onPress={() => navigation.navigate('History')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.billsPillText}>{billsPillLabel}</Text>
+              <ChevronRight size={14} color={colors.primary} />
+            </TouchableOpacity>
           </View>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{stats.todayCount}</Text>
-              <Text style={styles.statLabel}>{t('home.billsGenerated')}</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>₹{stats.averageBill}</Text>
-              <Text style={styles.statLabel}>{t('home.avgBillSize')}</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{stats.totalProducts}</Text>
-              <Text style={styles.statLabel}>{t('home.productsInCatalog')}</Text>
-            </View>
-          </View>
-        </Card>
+          <Text style={styles.heroAmount}>₹{formatRupeeAmount(stats.todaySales)}</Text>
 
-        {/* Low Stock Alert Banner (if applicable) */}
+          <View style={styles.heroDivider} />
+
+          <View style={styles.breakdownRow}>
+            <View style={styles.breakdownLeft}>
+              <View style={styles.breakdownItem}>
+                <View style={[styles.breakdownDot, styles.dotGreen]} />
+                <Text style={styles.breakdownLabel}>{translatePaymentMethod('upi')}</Text>
+                <Text style={styles.breakdownValue}>₹{formatRupeeAmount(stats.todayUpiSales)}</Text>
+              </View>
+
+              <View style={styles.breakdownItem}>
+                <View style={[styles.breakdownDot, styles.dotDark]} />
+                <Text style={styles.breakdownLabel}>{translatePaymentMethod('cash')}</Text>
+                <Text style={styles.breakdownValue}>
+                  ₹{formatRupeeAmount(stats.todayCashSales)}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.duePill}
+              onPress={() => navigation.navigate('History')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.duePillText}>
+                {t('home.dueCount', { count: stats.dueCount })}
+              </Text>
+              <ChevronRight size={13} color="#B45309" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Primary Action Buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.newBillBtn, shadows.button]}
+            onPress={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
+            activeOpacity={0.85}
+          >
+            <View style={styles.newBillPlusCircle}>
+              <Plus size={18} color={colors.textInverse} strokeWidth={2.5} />
+            </View>
+            <Text style={styles.newBillText}>{t('home.newBill')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.addProductBtn, shadows.card]}
+            onPress={() => navigation.navigate('AddEditProduct')}
+            activeOpacity={0.85}
+          >
+            <BadgePlus size={20} color={colors.primary} />
+            <Text style={styles.addProductText} numberOfLines={1}>
+              {t('home.addProduct')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Low Stock Banner */}
         {stats.lowStockCount > 0 ? (
           <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.alertCard}
+            activeOpacity={0.85}
+            style={styles.lowStockBanner}
             onPress={() => navigation.navigate('Products', { filter: 'low_stock' })}
           >
-            <View style={styles.alertIconWrapper}>
-              <AlertTriangle size={20} color="#B45309" />
-            </View>
-            <View style={styles.alertTextWrapper}>
-              <Text style={styles.alertTitle}>
-                {stats.lowStockCount === 1
-                  ? t('home.lowStockCountSingle')
-                  : t('home.lowStockCountPlural', { count: stats.lowStockCount })}
+            <View style={styles.lowStockLeft}>
+              <View style={styles.lowStockDot} />
+              <Text style={styles.lowStockText} numberOfLines={1}>
+                {lowStockBannerLabel}
               </Text>
-              <Text style={styles.alertSubtitle}>{t('home.lowStockSubtitle')}</Text>
             </View>
-            <ChevronRight size={18} color="#B45309" />
+            <View style={styles.restockAction}>
+              <Text style={styles.restockText}>{t('home.restock')}</Text>
+              <ChevronRight size={14} color="#B45309" />
+            </View>
           </TouchableOpacity>
         ) : null}
 
@@ -175,93 +359,15 @@ export const HomeScreen = ({ navigation }) => {
           </Card>
         )}
 
-        {/* Quick Actions Grid */}
-        <Text style={styles.sectionTitle}>{t('home.quickActions')}</Text>
-        <View style={styles.quickGrid}>
-          {/* New Bill */}
-          <TouchableOpacity
-            style={[styles.quickCard, styles.quickCardPrimary]}
-            onPress={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: '#FFFFFF' }]}>
-              <ShoppingCart size={24} color={colors.primary} />
-            </View>
-            <Text style={styles.quickCardPrimaryTitle}>{t('home.newBill')}</Text>
-            <Text style={styles.quickCardPrimarySub}>{t('home.startCheckout')}</Text>
-          </TouchableOpacity>
-
-          {/* Scan Barcode */}
-          <TouchableOpacity
-            style={styles.quickCard}
-            onPress={() => navigation.navigate('Billing', { openScanner: true })}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: colors.primarySubtle }]}>
-              <QrCode size={22} color={colors.primary} />
-            </View>
-            <Text style={styles.quickTitle}>{t('home.scanBarcode')}</Text>
-            <Text style={styles.quickSub}>{t('home.cameraScanner')}</Text>
-          </TouchableOpacity>
-
-          {/* Add Product */}
-          <TouchableOpacity
-            style={styles.quickCard}
-            onPress={() => navigation.navigate('AddEditProduct')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: '#FEF3C7' }]}>
-              <PackagePlus size={22} color="#B45309" />
-            </View>
-            <Text style={styles.quickTitle}>{t('home.addProduct')}</Text>
-            <Text style={styles.quickSub}>{t('home.newItem')}</Text>
-          </TouchableOpacity>
-
-          {/* Product Catalog */}
-          <TouchableOpacity
-            style={styles.quickCard}
-            onPress={() => navigation.navigate('Products')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: '#E0E7FF' }]}>
-              <Package size={22} color="#4338CA" />
-            </View>
-            <Text style={styles.quickTitle}>{t('home.catalog')}</Text>
-            <Text style={styles.quickSub}>{t('home.searchInventory')}</Text>
-          </TouchableOpacity>
-
-          {/* Sales History */}
-          <TouchableOpacity
-            style={styles.quickCard}
-            onPress={() => navigation.navigate('History')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: '#F3E8FF' }]}>
-              <Clock size={22} color="#7E22CE" />
-            </View>
-            <Text style={styles.quickTitle}>{t('home.salesHistory')}</Text>
-            <Text style={styles.quickSub}>{t('home.invoicesReceipts')}</Text>
-          </TouchableOpacity>
-
-          {/* Backup Excel */}
-          <TouchableOpacity
-            style={styles.quickCard}
-            onPress={() => navigation.navigate('Settings', { screen: 'BackupRestore' })}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: '#CCFBF1' }]}>
-              <HardDriveDownload size={22} color="#0F766E" />
-            </View>
-            <Text style={styles.quickTitle}>{t('home.excelBackup')}</Text>
-            <Text style={styles.quickSub}>{t('home.exportData')}</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Recent Transactions Section */}
         <View style={styles.recentHeaderRow}>
-          <Text style={styles.sectionTitle}>{t('home.recentInvoices')}</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('History')}>
+          <Text style={styles.sectionTitle}>{t('home.recentTransactions')}</Text>
+          <TouchableOpacity
+            style={styles.viewAllRow}
+            onPress={() => navigation.navigate('History')}
+          >
             <Text style={styles.seeAllText}>{t('home.viewAll')}</Text>
+            <ChevronRight size={16} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
@@ -274,39 +380,45 @@ export const HomeScreen = ({ navigation }) => {
             onAction={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
           />
         ) : (
-          stats.recentBills.map(bill => (
-            <Card
-              key={bill.id}
-              style={styles.transactionCard}
-              onPress={() => navigation.navigate('BillDetails', { billId: bill.id })}
-            >
-              <View style={styles.transLeft}>
-                <View style={styles.transIconCircle}>
-                  <Receipt size={18} color={colors.primary} />
-                </View>
-                <View>
-                  <Text style={styles.transBillNum}>{bill.billNumber}</Text>
-                  <Text style={styles.transMeta}>
-                    {bill.customerName ? `${bill.customerName} • ` : ''}
-                    {bill.createdAt ? new Date(bill.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                  </Text>
-                </View>
-              </View>
+          stats.recentBills.map(bill => {
+            const methodStyle = getMethodPillStyle(bill.paymentMethod);
+            const statusCfg = getStatusBadgeConfig(bill.paymentStatus);
+            const timeText = formatBillTimestamp(bill.createdAt);
+            const metaText = timeText ? `${bill.billNumber} • ${timeText}` : bill.billNumber;
 
-              <View style={styles.transRight}>
-                <Text style={styles.transAmount}>₹{Number(bill.finalAmount).toFixed(2)}</Text>
-                <Badge
-                  label={
-                    bill.paymentStatus === 'cancelled'
-                      ? t('paymentMethods.cancelled')
-                      : translatePaymentMethod(bill.paymentMethod || 'cash')
-                  }
-                  variant={bill.paymentStatus === 'cancelled' ? 'danger' : 'success'}
-                  size="sm"
-                />
-              </View>
-            </Card>
-          ))
+            return (
+              <TouchableOpacity
+                key={bill.id}
+                style={[styles.transactionCard, shadows.card]}
+                activeOpacity={0.8}
+                onPress={() => navigation.navigate('BillDetails', { billId: bill.id })}
+              >
+                <View style={styles.transLeft}>
+                  <View style={[styles.methodBox, methodStyle.box]}>
+                    <Text style={[styles.methodBoxText, methodStyle.text]} numberOfLines={1}>
+                      {translatePaymentMethod(bill.paymentMethod || 'cash')}
+                    </Text>
+                  </View>
+
+                  <View style={styles.transInfoWrap}>
+                    <Text style={styles.transCustomer} numberOfLines={1}>
+                      {bill.customerName ? bill.customerName : t('home.walkInCustomer')}
+                    </Text>
+                    <Text style={styles.transMeta} numberOfLines={1}>
+                      {metaText}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.transRight}>
+                  <Text style={styles.transAmount}>₹{formatRupeeAmount(bill.finalAmount)}</Text>
+                  <View style={[styles.statusPill, statusCfg.pill]}>
+                    <Text style={[styles.statusPillText, statusCfg.text]}>{statusCfg.label}</Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
     </SafeAreaView>
@@ -316,13 +428,14 @@ export const HomeScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F6F9F8',
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
   },
   header: {
@@ -331,122 +444,293 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.lg,
   },
-  greeting: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  storeName: {
-    ...typography.h2,
-    color: colors.text,
-    marginTop: 2,
-  },
-  statusBadge: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primarySubtle,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
+    flex: 1,
+    marginRight: spacing.sm,
   },
-  onlineDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.primary,
-    marginRight: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
   },
-  statusText: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.primaryHover,
-  },
-  heroCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: colors.primaryBorder,
-    marginBottom: spacing.lg,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.md,
-  },
-  heroLabel: {
-    ...typography.captionBold,
-    color: colors.textSecondary,
+  avatarText: {
+    ...typography.bodyBold,
+    color: colors.textInverse,
+    fontSize: 16,
     letterSpacing: 0.5,
   },
-  heroAmount: {
-    ...typography.priceLarge,
-    color: colors.primary,
-    marginTop: 4,
+  headerTextWrap: {
+    flex: 1,
   },
-  heroIconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
-    backgroundColor: colors.primarySubtle,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandTitle: {
+    ...typography.captionBold,
+    color: colors.primary,
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
+  brandDot: {
+    ...typography.caption,
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  storeName: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  greeting: {
+    ...typography.h2,
+    color: colors.text,
+    fontSize: 20,
+    marginTop: 1,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#E8ECEA',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statsRow: {
+  headerBellBtn: {
+    marginLeft: spacing.sm,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.surface,
+  },
+  heroCard: {
+    backgroundColor: '#FAFDFB',
+    borderRadius: 20,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: '#E4EFEA',
+    marginBottom: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  todayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E6F7F0',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+  },
+  todayDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.primary,
+    marginRight: 6,
+  },
+  todayPillText: {
+    ...typography.captionBold,
+    color: colors.primaryHover,
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  billsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: '#E5ECE9',
+  },
+  billsPillText: {
+    ...typography.captionBold,
+    color: colors.primary,
+    fontSize: 12,
+    marginRight: 2,
+  },
+  heroAmount: {
+    ...typography.priceLarge,
+    color: colors.text,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -0.5,
+    marginTop: 2,
+    marginBottom: spacing.md,
+  },
+  heroDivider: {
+    height: 1,
+    backgroundColor: '#E6EEEA',
+    marginBottom: spacing.md,
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  breakdownLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    flexWrap: 'wrap',
+  },
+  breakdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: spacing.lg,
+  },
+  breakdownDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: 6,
+  },
+  dotGreen: {
+    backgroundColor: colors.primary,
+  },
+  dotDark: {
+    backgroundColor: '#1F2937',
+  },
+  breakdownLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginRight: 4,
+  },
+  breakdownValue: {
+    ...typography.captionBold,
+    color: colors.text,
+    fontSize: 13,
+  },
+  duePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF7E6',
+    borderWidth: 1,
+    borderColor: '#FDE6B0',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
+  },
+  duePillText: {
+    ...typography.captionBold,
+    color: '#B45309',
+    fontSize: 12,
+    marginRight: 2,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  newBillBtn: {
+    flex: 1.3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 16,
+    height: 56,
+    paddingHorizontal: spacing.md,
+    marginRight: spacing.sm + 2,
+  },
+  newBillPlusCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.sm,
+  },
+  newBillText: {
+    ...typography.bodyBold,
+    color: colors.textInverse,
+    fontSize: 16,
+  },
+  addProductBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    height: 56,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: '#E5ECE9',
+  },
+  addProductText: {
+    ...typography.bodyBold,
+    color: colors.text,
+    fontSize: 14,
+    marginLeft: spacing.xs + 2,
+  },
+  lowStockBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
+    backgroundColor: '#FEF9E7',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FDE6A8',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    marginBottom: spacing.lg,
   },
-  statBox: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    ...typography.h3,
-    color: colors.text,
-  },
-  statLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontSize: 11,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: colors.border,
-  },
-  alertCard: {
+  lowStockLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-  },
-  alertIconWrapper: {
+    flex: 1,
     marginRight: spacing.sm,
   },
-  alertTextWrapper: {
+  lowStockDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F59E0B',
+    marginRight: spacing.sm,
+  },
+  lowStockText: {
+    ...typography.captionBold,
+    color: '#374151',
+    fontSize: 13,
     flex: 1,
   },
-  alertTitle: {
-    ...typography.captionBold,
-    color: '#92400E',
-    fontSize: 13,
+  restockAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  alertSubtitle: {
-    ...typography.caption,
+  restockText: {
+    ...typography.captionBold,
     color: '#B45309',
-    marginTop: 1,
+    fontSize: 13,
+    marginRight: 2,
   },
   demoCard: {
     backgroundColor: colors.primarySubtle,
@@ -459,9 +743,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   demoTitle: {
-    ...typography.captionBold,
+    ...typography.bodyBold,
     color: colors.primaryHover,
-    fontSize: 13,
     marginLeft: spacing.xs,
   },
   demoDesc: {
@@ -469,100 +752,89 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: spacing.md,
   },
-  sectionTitle: {
-    ...typography.h3,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  quickCard: {
-    width: '48%',
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.card,
-  },
-  quickCardPrimary: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  quickIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  quickTitle: {
-    ...typography.bodyBold,
-    color: colors.text,
-    fontSize: 14,
-  },
-  quickSub: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontSize: 11,
-    marginTop: 1,
-  },
-  quickCardPrimaryTitle: {
-    ...typography.bodyBold,
-    color: colors.textInverse,
-    fontSize: 14,
-  },
-  quickCardPrimarySub: {
-    ...typography.caption,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 11,
-    marginTop: 1,
-  },
   recentHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.sm + 2,
+    marginTop: spacing.xs,
+  },
+  sectionTitle: {
+    ...typography.h3,
+    color: colors.text,
+    fontSize: 17,
+  },
+  viewAllRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   seeAllText: {
     ...typography.captionBold,
     color: colors.primary,
+    fontSize: 13,
+    marginRight: 2,
   },
   transactionCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#EDF2EF',
     paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.md - 2,
+    marginBottom: spacing.sm + 2,
   },
   transLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    marginRight: spacing.sm,
   },
-  transIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.md,
-    backgroundColor: colors.primarySubtle,
+  methodBox: {
+    width: 48,
+    height: 44,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
+    paddingHorizontal: 4,
   },
-  transBillNum: {
+  methodBoxGreen: {
+    backgroundColor: '#E8F7F0',
+  },
+  methodBoxBlue: {
+    backgroundColor: '#EFF6FF',
+  },
+  methodBoxAmber: {
+    backgroundColor: '#FEF6E6',
+  },
+  methodBoxText: {
+    ...typography.captionBold,
+    fontSize: 12,
+  },
+  methodTextGreen: {
+    color: colors.primaryHover,
+  },
+  methodTextBlue: {
+    color: '#2563EB',
+  },
+  methodTextAmber: {
+    color: '#B45309',
+  },
+  transInfoWrap: {
+    flex: 1,
+  },
+  transCustomer: {
     ...typography.bodyBold,
     color: colors.text,
-    fontSize: 14,
+    fontSize: 15,
   },
   transMeta: {
     ...typography.caption,
     color: colors.textSecondary,
+    fontSize: 12,
     marginTop: 2,
   },
   transRight: {
@@ -570,8 +842,35 @@ const styles = StyleSheet.create({
   },
   transAmount: {
     ...typography.bodyBold,
-    color: colors.primary,
-    fontSize: 15,
+    color: colors.text,
+    fontSize: 16,
     marginBottom: 4,
+  },
+  statusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: radii.full,
+  },
+  statusPillGreen: {
+    backgroundColor: '#E2F8ED',
+  },
+  statusPillAmber: {
+    backgroundColor: '#FEF3D6',
+  },
+  statusPillDanger: {
+    backgroundColor: '#FEE2E2',
+  },
+  statusPillText: {
+    ...typography.captionBold,
+    fontSize: 11,
+  },
+  statusTextGreen: {
+    color: colors.primaryHover,
+  },
+  statusTextAmber: {
+    color: '#B45309',
+  },
+  statusTextDanger: {
+    color: colors.danger,
   },
 });
