@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
   Alert,
   FlatList,
+  DeviceEventEmitter,
 } from 'react-native';
 import {
   QrCode,
@@ -16,31 +18,25 @@ import {
   Minus,
   Trash2,
   Tag,
-  User,
-  CreditCard,
-  Banknote,
-  Smartphone,
-  Layers,
-  ChevronDown,
-  ChevronUp,
+  ArrowRight,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
-import { Button, Input, Card, Badge } from '../components/common';
+import { Button, Input, Card } from '../components/common';
 import { productService } from '../services/productService';
 import { billingService } from '../services/billingService';
 import { settingsService } from '../services/settingsService';
+import {
+  normalizeUnit,
+  isPieceUnit,
+  getSelectableUnitsForProduct,
+  getCanonicalDisplayUnit,
+  getUnitChipLabel,
+  convertQuantity,
+  convertUnitPrice,
+  formatQuantity,
+  formatUnitPrice,
+} from '../utils/units';
 import { ScannerModal } from './ScannerModal';
-import { AddEditProductModal } from './AddEditProductModal';
-import { BillSuccessModal } from './BillSuccessModal';
-
-const PAYMENT_METHODS = [
-  { id: 'cash', label: 'Cash', icon: Banknote },
-  { id: 'upi', label: 'UPI', icon: Smartphone },
-  { id: 'card', label: 'Card', icon: CreditCard },
-  { id: 'other', label: 'Other', icon: Layers },
-];
-
-const MANUAL_UNITS = ['pcs', 'kg', 'gm', 'ltr', 'ml', 'box', 'strip', 'bag'];
 
 export const BillingScreen = ({ route, navigation }) => {
   // Cart state
@@ -48,19 +44,13 @@ export const BillingScreen = ({ route, navigation }) => {
   const [billDiscount, setBillDiscount] = useState('0');
   const [paymentMethod, setPaymentMethod] = useState('cash');
 
-  // Customer state
-  const [showCustomerFields, setShowCustomerFields] = useState(false);
+  // Draft Customer state (synced if navigating back from Payment screen)
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
 
-  // Modals & Scanner
+  // Scanner Modal
   const [scannerVisible, setScannerVisible] = useState(false);
-  const [addProductModalVisible, setAddProductModalVisible] = useState(false);
-  const [unrecognizedBarcode, setUnrecognizedBarcode] = useState('');
-  const [successModalVisible, setSuccessModalVisible] = useState(false);
-  const [lastCreatedBill, setLastCreatedBill] = useState(null);
-  const [lastCreatedItems, setLastCreatedItems] = useState([]);
 
   // Search Catalog State
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,9 +70,17 @@ export const BillingScreen = ({ route, navigation }) => {
   // Settings
   const [billingSettings, setBillingSettings] = useState({});
 
+  const loadSettings = useCallback(async () => {
+    const settings = await settingsService.getBillingSettings();
+    setBillingSettings(settings);
+    if (settings.defaultPaymentMethod) {
+      setPaymentMethod(settings.defaultPaymentMethod);
+    }
+  }, []);
+
   useEffect(() => {
     loadSettings();
-  }, []);
+  }, [loadSettings]);
 
   useEffect(() => {
     if (route.params?.openScanner) {
@@ -90,14 +88,6 @@ export const BillingScreen = ({ route, navigation }) => {
       navigation.setParams({ openScanner: undefined });
     }
   }, [route.params?.openScanner, navigation]);
-
-  const loadSettings = async () => {
-    const settings = await settingsService.getBillingSettings();
-    setBillingSettings(settings);
-    if (settings.defaultPaymentMethod) {
-      setPaymentMethod(settings.defaultPaymentMethod);
-    }
-  };
 
   // Product Search autocomplete
   useEffect(() => {
@@ -135,18 +125,32 @@ export const BillingScreen = ({ route, navigation }) => {
     return billingService.calculateBillTotals(cart, billDiscount);
   }, [cart, billDiscount]);
 
+  const availableManualUnits = useMemo(() => {
+    return getSelectableUnitsForProduct(selectedManualProduct);
+  }, [selectedManualProduct]);
+
   // Add product to cart
   const addProductToCart = useCallback(
     product => {
+      const rawProductUnit = normalizeUnit(product.unit);
+      const productUnit = rawProductUnit || 'pcs';
+      const productPrice = Number(product.sellingPrice) || 0;
       setCart(prevCart => {
-        const existingIndex = prevCart.findIndex(item => item.id === product.id);
+        const existingIndex = prevCart.findIndex(
+          item =>
+            item.id === product.id &&
+            Number(item.unitPrice) === productPrice &&
+            (item.unit || 'pcs') === productUnit
+        );
         if (existingIndex > -1) {
           // Increment quantity
           const updated = [...prevCart];
           const current = updated[existingIndex];
+          const nextQty = Number(((Number(current.quantity) || 1) + 1).toFixed(3));
           updated[existingIndex] = {
             ...current,
-            quantity: (Number(current.quantity) || 1) + 1,
+            quantity: nextQty,
+            quantityText: String(nextQty),
           };
           return updated;
         } else {
@@ -157,10 +161,13 @@ export const BillingScreen = ({ route, navigation }) => {
             barcode: product.barcode || '',
             name: product.name,
             productName: product.name,
-            unit: product.unit || 'pcs',
-            unitPrice: Number(product.sellingPrice) || 0,
+            unit: productUnit,
+            baseUnit: rawProductUnit,
+            unitPrice: productPrice,
+            baseUnitPrice: productPrice,
             purchasePrice: Number(product.purchasePrice) || 0,
             quantity: 1,
+            quantityText: '1',
             discount: 0,
             taxPercentage: Number(product.taxPercentage) || 0,
           };
@@ -173,7 +180,34 @@ export const BillingScreen = ({ route, navigation }) => {
     []
   );
 
+  useEffect(() => {
+    const addedProductId = route.params?.addedProductId;
+    if (!addedProductId) {
+      return;
+    }
+
+    let isActive = true;
+    const addSavedProduct = async () => {
+      try {
+        const product = await productService.getProductById(addedProductId);
+        if (isActive && product) {
+          addProductToCart(product);
+        }
+      } catch (err) {
+        console.error('Failed to add newly created product to cart:', err);
+      } finally {
+        navigation.setParams({ addedProductId: undefined });
+      }
+    };
+
+    addSavedProduct();
+    return () => {
+      isActive = false;
+    };
+  }, [route.params?.addedProductId, addProductToCart, navigation]);
+
   const handleSelectManualProduct = product => {
+    const nextUnit = normalizeUnit(product.unit) || 'pcs';
     setSelectedManualProduct(product);
     setManualName(product.name || '');
     setManualPrice(
@@ -181,8 +215,43 @@ export const BillingScreen = ({ route, navigation }) => {
         ? String(product.sellingPrice)
         : ''
     );
-    setManualUnit(product.unit || 'pcs');
+    setManualUnit(nextUnit);
+    if (isPieceUnit(nextUnit)) {
+      const intQty = Math.max(1, Math.round(Number(manualQty) || 1));
+      setManualQty(String(intQty));
+    }
     setManualSuggestions([]);
+    if (manualError) {
+      setManualError('');
+    }
+  };
+
+  const handleSelectManualUnit = nextUnit => {
+    setManualUnit(nextUnit);
+    if (isPieceUnit(nextUnit)) {
+      const intQty = Math.max(1, Math.round(Number(manualQty) || 1));
+      setManualQty(String(intQty));
+    }
+    if (
+      selectedManualProduct &&
+      selectedManualProduct.sellingPrice !== undefined &&
+      selectedManualProduct.sellingPrice !== null
+    ) {
+      const baseUnit = normalizeUnit(selectedManualProduct.unit);
+      if (baseUnit) {
+        const converted = convertUnitPrice(
+          Number(selectedManualProduct.sellingPrice) || 0,
+          baseUnit,
+          nextUnit
+        );
+        setManualPrice(String(converted));
+      }
+    }
+  };
+
+  const handleManualQtyChange = val => {
+    const cleaned = isPieceUnit(manualUnit) ? val.replace(/[^0-9]/g, '') : val;
+    setManualQty(cleaned);
     if (manualError) {
       setManualError('');
     }
@@ -219,17 +288,30 @@ export const BillingScreen = ({ route, navigation }) => {
     }
 
     const matchedProduct = selectedManualProduct;
+    const baseProductUnit = normalizeUnit(matchedProduct?.unit);
+    const resolvedUnit = normalizeUnit(manualUnit) || baseProductUnit || 'pcs';
+    const finalQty = isPieceUnit(resolvedUnit) ? Math.max(1, Math.round(parsedQty)) : parsedQty;
+    const baseProductPrice =
+      matchedProduct && baseProductUnit
+        ? Number(matchedProduct.sellingPrice) || parsedPrice
+        : parsedPrice;
+
     if (matchedProduct) {
       setCart(prevCart => {
         const existingIndex = prevCart.findIndex(
-          item => item.productId === matchedProduct.id && Number(item.unitPrice) === parsedPrice
+          item =>
+            item.productId === matchedProduct.id &&
+            Number(item.unitPrice) === parsedPrice &&
+            (item.unit || 'pcs') === resolvedUnit
         );
         if (existingIndex > -1) {
           const updated = [...prevCart];
           const current = updated[existingIndex];
+          const nextQty = Number(((Number(current.quantity) || 1) + finalQty).toFixed(3));
           updated[existingIndex] = {
             ...current,
-            quantity: (Number(current.quantity) || 1) + parsedQty,
+            quantity: nextQty,
+            quantityText: String(nextQty),
           };
           return updated;
         }
@@ -241,10 +323,13 @@ export const BillingScreen = ({ route, navigation }) => {
             barcode: matchedProduct.barcode || '',
             name: trimmedName,
             productName: trimmedName,
-            unit: manualUnit || matchedProduct.unit || 'pcs',
+            unit: resolvedUnit,
+            baseUnit: baseProductUnit,
             unitPrice: parsedPrice,
+            baseUnitPrice: baseProductPrice,
             purchasePrice: Number(matchedProduct.purchasePrice) || 0,
-            quantity: parsedQty,
+            quantity: finalQty,
+            quantityText: String(finalQty),
             discount: 0,
             taxPercentage: Number(matchedProduct.taxPercentage) || 0,
           },
@@ -258,10 +343,13 @@ export const BillingScreen = ({ route, navigation }) => {
         barcode: '',
         name: trimmedName,
         productName: trimmedName,
-        unit: manualUnit || 'pcs',
+        unit: resolvedUnit,
+        baseUnit: '',
         unitPrice: parsedPrice,
+        baseUnitPrice: parsedPrice,
         purchasePrice: 0,
-        quantity: parsedQty,
+        quantity: finalQty,
+        quantityText: String(finalQty),
         discount: 0,
         taxPercentage: defaultTax,
       };
@@ -285,20 +373,15 @@ export const BillingScreen = ({ route, navigation }) => {
       if (product) {
         addProductToCart(product);
       } else {
-        // Unknown barcode: prompt quick product creation
+        // Unknown barcode: navigate to Add Product screen
         setScannerVisible(false);
-        setUnrecognizedBarcode(scannedCode);
-        setAddProductModalVisible(true);
+        navigation.navigate('AddEditProduct', {
+          initialBarcode: scannedCode,
+          returnToBilling: true,
+        });
       }
     } catch (error) {
       console.error('Barcode handle error:', error);
-    }
-  };
-
-  // When unknown product is saved from modal
-  const handleProductCreated = newProduct => {
-    if (newProduct) {
-      addProductToCart(newProduct);
     }
   };
 
@@ -307,11 +390,82 @@ export const BillingScreen = ({ route, navigation }) => {
     setCart(prevCart => {
       const updated = [...prevCart];
       const item = updated[index];
-      const newQty = (Number(item.quantity) || 1) + delta;
+      const newQty = Number(((Number(item.quantity) || 1) + delta).toFixed(3));
       if (newQty <= 0) {
         return prevCart.filter((_, i) => i !== index);
       }
-      updated[index] = { ...item, quantity: newQty };
+      updated[index] = {
+        ...item,
+        quantity: newQty,
+        quantityText: String(newQty),
+      };
+      return updated;
+    });
+  };
+
+  const setItemQuantityText = (index, rawText) => {
+    setCart(prevCart => {
+      const updated = [...prevCart];
+      const item = updated[index];
+      if (!item) return prevCart;
+      const unitStr = item.unit || 'pcs';
+      const cleaned = isPieceUnit(unitStr)
+        ? rawText.replace(/[^0-9]/g, '')
+        : rawText.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+      const parsed = Number(cleaned);
+      updated[index] = {
+        ...item,
+        quantityText: cleaned,
+        quantity: !Number.isNaN(parsed) && parsed > 0 ? parsed : item.quantity,
+      };
+      return updated;
+    });
+  };
+
+  const finalizeItemQuantity = index => {
+    setCart(prevCart => {
+      const updated = [...prevCart];
+      const item = updated[index];
+      if (!item) return prevCart;
+      const parsed = Number(item.quantityText);
+      const validQty = !Number.isNaN(parsed) && parsed > 0 ? parsed : Number(item.quantity) || 1;
+      const normalizedQty = isPieceUnit(item.unit || 'pcs')
+        ? Math.max(1, Math.round(validQty))
+        : validQty;
+      updated[index] = {
+        ...item,
+        quantity: normalizedQty,
+        quantityText: String(normalizedQty),
+      };
+      return updated;
+    });
+  };
+
+  const updateItemUnit = (index, nextUnit) => {
+    setCart(prevCart => {
+      const updated = [...prevCart];
+      const item = updated[index];
+      if (!item || item.unit === nextUnit) return prevCart;
+
+      const prevUnit = item.unit || 'pcs';
+      const baseUnit = normalizeUnit(item.baseUnit);
+      const nextPrice = baseUnit
+        ? convertUnitPrice(item.baseUnitPrice ?? item.unitPrice, baseUnit, nextUnit)
+        : convertUnitPrice(item.unitPrice, prevUnit, nextUnit);
+      const convertedQty = convertQuantity(Number(item.quantity) || 1, prevUnit, nextUnit);
+      const nextQty = isPieceUnit(nextUnit)
+        ? Math.max(1, Math.round(convertedQty))
+        : convertedQty > 0
+          ? convertedQty
+          : 1;
+
+      updated[index] = {
+        ...item,
+        unit: nextUnit,
+        unitPrice: nextPrice,
+        quantity: nextQty,
+        quantityText: String(nextQty),
+      };
       return updated;
     });
   };
@@ -340,12 +494,15 @@ export const BillingScreen = ({ route, navigation }) => {
     }
   };
 
-  const resetBillState = () => {
+  const resetBillState = useCallback(() => {
     setCart([]);
     setBillDiscount('0');
+    setPaymentMethod(billingSettings.defaultPaymentMethod || 'cash');
     setCustomerName('');
     setCustomerPhone('');
     setCustomerAddress('');
+    setSearchQuery('');
+    setSearchResults([]);
     setShowManualForm(false);
     setManualName('');
     setManualPrice('');
@@ -354,7 +511,42 @@ export const BillingScreen = ({ route, navigation }) => {
     setManualError('');
     setManualSuggestions([]);
     setSelectedManualProduct(null);
-  };
+  }, [billingSettings.defaultPaymentMethod]);
+
+  useEffect(() => {
+    const draft = route.params?.draftPayment;
+    if (!draft) {
+      return;
+    }
+    if (draft.billDiscount !== undefined) {
+      setBillDiscount(String(draft.billDiscount));
+    }
+    if (draft.paymentMethod) {
+      setPaymentMethod(draft.paymentMethod);
+    }
+    if (draft.customer) {
+      setCustomerName(draft.customer.name || '');
+      setCustomerPhone(draft.customer.phone || '');
+      setCustomerAddress(draft.customer.address || '');
+    }
+    navigation.setParams({ draftPayment: undefined });
+  }, [route.params?.draftPayment, navigation]);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('BILL_COMPLETED', () => {
+      resetBillState();
+    });
+    return () => subscription.remove();
+  }, [resetBillState]);
+
+  useEffect(() => {
+    if (route.params?.startNewBill) {
+      resetBillState();
+      setScannerVisible(false);
+      loadSettings();
+      navigation.setParams({ startNewBill: undefined });
+    }
+  }, [route.params?.startNewBill, resetBillState, loadSettings, navigation]);
 
   // Clear entire cart with confirmation
   const handleClearCart = () => {
@@ -369,43 +561,36 @@ export const BillingScreen = ({ route, navigation }) => {
     ]);
   };
 
-  // Checkout and persist bill
-  const handleCheckout = async () => {
+  // Navigate to dedicated payment screen
+  const handleProceedToPayment = () => {
     if (cart.length === 0) {
-      Alert.alert('Empty Cart', 'Please add products before checking out.');
+      Alert.alert('Empty Cart', 'Please add products before proceeding to payment.');
       return;
     }
 
-    try {
-      const customer = {
+    const normalizedCart = cart.map(item => {
+      const parsed = Number(item.quantityText);
+      const validQty = !Number.isNaN(parsed) && parsed > 0 ? parsed : Number(item.quantity) || 1;
+      const finalQty = isPieceUnit(item.unit || 'pcs')
+        ? Math.max(1, Math.round(validQty))
+        : validQty;
+      return {
+        ...item,
+        quantity: finalQty,
+        quantityText: String(finalQty),
+      };
+    });
+
+    navigation.navigate('Payment', {
+      cart: normalizedCart,
+      initialBillDiscount: billDiscount,
+      initialPaymentMethod: paymentMethod,
+      initialCustomer: {
         name: customerName,
         phone: customerPhone,
         address: customerAddress,
-      };
-
-      const bill = await billingService.createBill({
-        customer,
-        items: cart,
-        billDiscount: Number(billDiscount) || 0,
-        paymentMethod,
-      });
-
-      // Save snapshots for success modal
-      setLastCreatedBill(bill);
-      setLastCreatedItems(billSummary.items);
-
-      // Open success modal
-      setSuccessModalVisible(true);
-    } catch (err) {
-      Alert.alert('Checkout Failed', err.message || 'Could not save bill');
-    }
-  };
-
-  const handleStartNewBill = () => {
-    setSuccessModalVisible(false);
-    resetBillState();
-    setLastCreatedBill(null);
-    setLastCreatedItems([]);
+      },
+    });
   };
 
   return (
@@ -432,24 +617,34 @@ export const BillingScreen = ({ route, navigation }) => {
                   data={searchResults}
                   keyExtractor={item => item.id}
                   keyboardShouldPersistTaps="handled"
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
-                      style={styles.searchResultRow}
-                      onPress={() => addProductToCart(item)}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.searchResultName}>{item.name}</Text>
-                        <Text style={styles.searchResultMeta}>
-                          {item.barcode ? `${item.barcode} • ` : ''}
-                          {item.category} • Stock: {item.stockQuantity}
-                        </Text>
-                      </View>
-                      <Text style={styles.searchResultPrice}>₹{Number(item.sellingPrice).toFixed(2)}</Text>
-                      <View style={styles.addIconCircle}>
-                        <Plus size={16} color={colors.primary} />
-                      </View>
-                    </TouchableOpacity>
-                  )}
+                  renderItem={({ item }) => {
+                    const productUnit = item.unit || 'pcs';
+                    return (
+                      <TouchableOpacity
+                        style={styles.searchResultRow}
+                        onPress={() => addProductToCart(item)}
+                      >
+                        <View style={styles.searchResultInfo}>
+                          <Text style={styles.searchResultName} numberOfLines={1}>
+                            {item.name}
+                          </Text>
+                          <Text style={styles.searchResultMeta} numberOfLines={1}>
+                            {item.barcode ? `${item.barcode} • ` : ''}
+                            {item.category} • Stock: {item.stockQuantity} {productUnit}
+                          </Text>
+                        </View>
+                        <View style={styles.searchResultRight}>
+                          <Text style={styles.searchResultPrice}>
+                            ₹{Number(item.sellingPrice).toFixed(2)}
+                          </Text>
+                          <Text style={styles.searchResultUnit}>/ {productUnit}</Text>
+                        </View>
+                        <View style={styles.addIconCircle}>
+                          <Plus size={16} color={colors.primary} />
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  }}
                 />
               </View>
             )}
@@ -469,6 +664,7 @@ export const BillingScreen = ({ route, navigation }) => {
         {/* Cart Item List */}
         <ScrollView
           style={styles.cartList}
+          contentContainerStyle={styles.cartListContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -515,24 +711,32 @@ export const BillingScreen = ({ route, navigation }) => {
                       keyboardShouldPersistTaps="handled"
                       style={styles.manualSuggestionsScroll}
                     >
-                      {manualSuggestions.map(item => (
-                        <TouchableOpacity
-                          key={item.id}
-                          style={styles.searchResultRow}
-                          onPress={() => handleSelectManualProduct(item)}
-                        >
-                          <View style={styles.manualSuggestionInfo}>
-                            <Text style={styles.searchResultName}>{item.name}</Text>
-                            <Text style={styles.searchResultMeta}>
-                              {item.barcode ? `${item.barcode} • ` : ''}
-                              {item.category} • Stock: {item.stockQuantity}
-                            </Text>
-                          </View>
-                          <Text style={styles.searchResultPrice}>
-                            ₹{Number(item.sellingPrice).toFixed(2)}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+                      {manualSuggestions.map(item => {
+                        const productUnit = item.unit || 'pcs';
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            style={styles.searchResultRow}
+                            onPress={() => handleSelectManualProduct(item)}
+                          >
+                            <View style={styles.manualSuggestionInfo}>
+                              <Text style={styles.searchResultName} numberOfLines={1}>
+                                {item.name}
+                              </Text>
+                              <Text style={styles.searchResultMeta} numberOfLines={1}>
+                                {item.barcode ? `${item.barcode} • ` : ''}
+                                {item.category} • Stock: {item.stockQuantity} {productUnit}
+                              </Text>
+                            </View>
+                            <View style={styles.searchResultRight}>
+                              <Text style={styles.searchResultPrice}>
+                                ₹{Number(item.sellingPrice).toFixed(2)}
+                              </Text>
+                              <Text style={styles.searchResultUnit}>/ {productUnit}</Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </ScrollView>
                   </View>
                 )}
@@ -540,7 +744,7 @@ export const BillingScreen = ({ route, navigation }) => {
 
               <View style={styles.manualRow}>
                 <Input
-                  label="Price (₹) *"
+                  label={`Price / ${manualUnit || 'pcs'} (₹) *`}
                   placeholder="0.00"
                   value={manualPrice}
                   onChangeText={updateManualField(setManualPrice)}
@@ -548,27 +752,36 @@ export const BillingScreen = ({ route, navigation }) => {
                   containerStyle={styles.manualPriceInput}
                 />
                 <Input
-                  label="Quantity *"
+                  label={
+                    isPieceUnit(manualUnit)
+                      ? `Count (${manualUnit || 'pcs'}) *`
+                      : `Quantity (${manualUnit || 'pcs'}) *`
+                  }
                   placeholder="1"
                   value={manualQty}
-                  onChangeText={updateManualField(setManualQty)}
-                  keyboardType="decimal-pad"
+                  onChangeText={handleManualQtyChange}
+                  keyboardType={isPieceUnit(manualUnit) ? 'number-pad' : 'decimal-pad'}
                   containerStyle={styles.manualQtyInput}
                 />
               </View>
 
-              <Text style={styles.manualUnitLabel}>Unit</Text>
+              <Text style={styles.manualUnitLabel}>
+                Unit
+                {selectedManualProduct?.unit
+                  ? ` (Product unit: ${selectedManualProduct.unit})`
+                  : ' (All units)'}
+              </Text>
               <View style={styles.manualUnitRow}>
-                {MANUAL_UNITS.map(u => {
+                {availableManualUnits.map(u => {
                   const active = manualUnit === u;
                   return (
                     <TouchableOpacity
                       key={u}
                       style={[styles.unitChip, active && styles.unitChipActive]}
-                      onPress={() => setManualUnit(u)}
+                      onPress={() => handleSelectManualUnit(u)}
                     >
                       <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
-                        {u}
+                        {getUnitChipLabel(u)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -608,14 +821,33 @@ export const BillingScreen = ({ route, navigation }) => {
 
               {/* Cart Items List */}
               {cart.map((item, index) => {
+                const itemUnit = item.unit || 'pcs';
+                const displayUnit = getCanonicalDisplayUnit(itemUnit);
+                const isConvertedDisplay = displayUnit !== itemUnit;
+                const displayQty = isConvertedDisplay
+                  ? convertQuantity(item.quantity, itemUnit, displayUnit)
+                  : Number(item.quantity) || 0;
+                const displayUnitPrice = isConvertedDisplay
+                  ? convertUnitPrice(item.unitPrice, itemUnit, displayUnit)
+                  : Number(item.unitPrice) || 0;
                 const itemTotal = Number(item.quantity) * Number(item.unitPrice) - Number(item.discount || 0);
+                const selectableUnits = getSelectableUnitsForProduct(
+                  item.baseUnit ? { unit: item.baseUnit } : null
+                );
+                const pieceMode = isPieceUnit(itemUnit);
                 return (
                   <Card key={`${item.id}-${index}`} style={styles.cartItemCard}>
                     <View style={styles.cartItemTop}>
-                      <View style={{ flex: 1, marginRight: spacing.sm }}>
-                        <Text style={styles.itemName}>{item.name}</Text>
+                      <View style={styles.cartItemInfo}>
+                        <View style={styles.itemTitleRow}>
+                          <Text style={styles.itemName}>{item.name}</Text>
+                          <View style={styles.itemUnitBadge}>
+                            <Text style={styles.itemUnitBadgeText}>{displayUnit}</Text>
+                          </View>
+                        </View>
                         <Text style={styles.itemMeta}>
-                          ₹{Number(item.unitPrice).toFixed(2)} / {item.unit || 'pcs'}
+                          {isConvertedDisplay ? `${formatQuantity(displayQty)} ${displayUnit} • ` : ''}
+                          ₹{formatUnitPrice(displayUnitPrice)} / {displayUnit}
                           {item.taxPercentage > 0 ? ` • GST ${item.taxPercentage}%` : ''}
                         </Text>
                       </View>
@@ -633,6 +865,36 @@ export const BillingScreen = ({ route, navigation }) => {
                       </TouchableOpacity>
                     </View>
 
+                    {/* Unit Selector (shown for convertible/missing-unit products) */}
+                    {selectableUnits.length > 1 && (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.cartUnitRow}
+                        keyboardShouldPersistTaps="handled"
+                      >
+                        {selectableUnits.map(u => {
+                          const active = itemUnit === u;
+                          return (
+                            <TouchableOpacity
+                              key={u}
+                              style={[styles.cartUnitChip, active && styles.cartUnitChipActive]}
+                              onPress={() => updateItemUnit(index, u)}
+                            >
+                              <Text
+                                style={[
+                                  styles.cartUnitChipText,
+                                  active && styles.cartUnitChipTextActive,
+                                ]}
+                              >
+                                {getUnitChipLabel(u)}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+
                     {/* Quantity Selector & Item Discount */}
                     <View style={styles.cartItemBottom}>
                       {/* Quantity Stepper */}
@@ -643,7 +905,17 @@ export const BillingScreen = ({ route, navigation }) => {
                         >
                           <Minus size={16} color={colors.text} />
                         </TouchableOpacity>
-                        <Text style={styles.stepQty}>{item.quantity}</Text>
+                        <View style={styles.stepValueWrap}>
+                          <TextInput
+                            value={item.quantityText ?? String(item.quantity)}
+                            onChangeText={val => setItemQuantityText(index, val)}
+                            onEndEditing={() => finalizeItemQuantity(index)}
+                            keyboardType={pieceMode ? 'number-pad' : 'decimal-pad'}
+                            selectTextOnFocus
+                            style={styles.stepQtyInput}
+                          />
+                          <Text style={styles.stepUnit}>{itemUnit}</Text>
+                        </View>
                         <TouchableOpacity
                           style={styles.stepBtn}
                           onPress={() => updateQuantity(index, 1)}
@@ -672,81 +944,6 @@ export const BillingScreen = ({ route, navigation }) => {
                   </Card>
                 );
               })}
-
-              {/* Optional Customer Information Accordion */}
-              <TouchableOpacity
-                style={styles.customerHeader}
-                onPress={() => setShowCustomerFields(!showCustomerFields)}
-                activeOpacity={0.7}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <User size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
-                  <Text style={styles.customerHeaderTitle}>Customer Details (Optional)</Text>
-                  {customerName ? <Badge label={customerName} variant="primary" size="sm" style={{ marginLeft: 8 }} /> : null}
-                </View>
-                {showCustomerFields ? <ChevronUp size={18} color={colors.textSecondary} /> : <ChevronDown size={18} color={colors.textSecondary} />}
-              </TouchableOpacity>
-
-              {showCustomerFields && (
-                <View style={styles.customerFieldsContainer}>
-                  <Input
-                    label="Customer Name"
-                    value={customerName}
-                    onChangeText={setCustomerName}
-                    placeholder="e.g. Ramesh Kumar"
-                  />
-                  <Input
-                    label="Mobile Phone"
-                    value={customerPhone}
-                    onChangeText={setCustomerPhone}
-                    placeholder="e.g. 9876543210"
-                    keyboardType="phone-pad"
-                  />
-                  <Input
-                    label="Address"
-                    value={customerAddress}
-                    onChangeText={setCustomerAddress}
-                    placeholder="e.g. Flat 102, City"
-                  />
-                </View>
-              )}
-
-              {/* Bill-level Discount */}
-              {billingSettings.allowBillDiscount !== false && (
-                <View style={styles.billDiscountRow}>
-                  <Text style={styles.billDiscountLabel}>Bill-Level Discount (₹):</Text>
-                  <Input
-                    placeholder="0"
-                    value={billDiscount}
-                    onChangeText={setBillDiscount}
-                    keyboardType="decimal-pad"
-                    containerStyle={{ marginBottom: 0, width: 100 }}
-                    style={{ minHeight: 40 }}
-                    inputStyle={{ textAlign: 'right', fontWeight: '600' }}
-                  />
-                </View>
-              )}
-
-              {/* Payment Method Selector */}
-              <Text style={styles.paymentMethodTitle}>Select Payment Method</Text>
-              <View style={styles.paymentMethodsGrid}>
-                {PAYMENT_METHODS.map(m => {
-                  const Icon = m.icon;
-                  const isSelected = paymentMethod === m.id;
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
-                      style={[styles.paymentMethodCard, isSelected && styles.paymentMethodCardActive]}
-                      onPress={() => setPaymentMethod(m.id)}
-                    >
-                      <Icon size={20} color={isSelected ? colors.primary : colors.textSecondary} />
-                      <Text style={[styles.paymentMethodText, isSelected && styles.paymentMethodTextActive]}>
-                        {m.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
             </>
           )}
         </ScrollView>
@@ -782,10 +979,11 @@ export const BillingScreen = ({ route, navigation }) => {
               </View>
 
               <Button
-                title="Complete Bill"
-                onPress={handleCheckout}
+                title="Proceed to Payment"
+                onPress={handleProceedToPayment}
                 variant="primary"
                 size="lg"
+                icon={<ArrowRight size={18} color={colors.textInverse} />}
                 style={styles.completeBillButton}
               />
             </View>
@@ -800,23 +998,6 @@ export const BillingScreen = ({ route, navigation }) => {
             setScannerVisible(false);
             handleBarcodeScanned(code);
           }}
-        />
-
-        {/* Quick Add Product Modal */}
-        <AddEditProductModal
-          visible={addProductModalVisible}
-          onClose={() => setAddProductModalVisible(false)}
-          initialBarcode={unrecognizedBarcode}
-          onProductSaved={handleProductCreated}
-        />
-
-        {/* Bill Success Modal */}
-        <BillSuccessModal
-          visible={successModalVisible}
-          bill={lastCreatedBill}
-          items={lastCreatedItems}
-          onClose={handleStartNewBill}
-          onStartNewBill={handleStartNewBill}
         />
       </View>
     </SafeAreaView>
@@ -874,16 +1055,28 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
   },
+  searchResultInfo: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
   searchResultMeta: {
     ...typography.caption,
     color: colors.textSecondary,
     marginTop: 2,
   },
+  searchResultRight: {
+    alignItems: 'flex-end',
+    marginRight: spacing.sm,
+  },
   searchResultPrice: {
     ...typography.bodyBold,
     color: colors.primary,
     fontSize: 15,
-    marginRight: spacing.sm,
+  },
+  searchResultUnit: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 11,
   },
   addIconCircle: {
     width: 28,
@@ -912,6 +1105,9 @@ const styles = StyleSheet.create({
   cartList: {
     flex: 1,
     padding: spacing.lg,
+  },
+  cartListContent: {
+    paddingBottom: spacing.xxxl,
   },
   manualCard: {
     padding: spacing.lg,
@@ -1075,10 +1271,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.sm,
   },
+  cartItemInfo: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  itemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   itemName: {
     ...typography.bodyBold,
     color: colors.text,
     fontSize: 15,
+    marginRight: spacing.xs,
+  },
+  itemUnitBadge: {
+    backgroundColor: colors.primarySubtle,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: radii.full,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  itemUnitBadgeText: {
+    ...typography.captionBold,
+    color: colors.primary,
+    fontSize: 11,
   },
   itemMeta: {
     ...typography.caption,
@@ -1102,6 +1321,32 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.borderLight,
   },
+  cartUnitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: spacing.sm,
+  },
+  cartUnitChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: spacing.xs,
+  },
+  cartUnitChipActive: {
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primary,
+  },
+  cartUnitChipText: {
+    ...typography.captionBold,
+    color: colors.textSecondary,
+    fontSize: 11,
+  },
+  cartUnitChipTextActive: {
+    color: colors.primary,
+  },
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1114,12 +1359,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  stepQty: {
+  stepValueWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  stepQtyInput: {
     ...typography.bodyBold,
     color: colors.text,
     fontSize: 14,
-    minWidth: 24,
+    minWidth: 36,
+    maxWidth: 68,
+    paddingVertical: 2,
+    paddingHorizontal: 4,
     textAlign: 'center',
+  },
+  stepUnit: {
+    ...typography.captionBold,
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginRight: 4,
   },
   itemDiscountWrapper: {
     flexDirection: 'row',
@@ -1133,79 +1392,6 @@ const styles = StyleSheet.create({
   itemDiscInput: {
     minHeight: 32,
     paddingHorizontal: 6,
-  },
-  customerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginVertical: spacing.sm,
-  },
-  customerHeaderTitle: {
-    ...typography.captionBold,
-    color: colors.text,
-    fontSize: 13,
-  },
-  customerFieldsContainer: {
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  billDiscountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  billDiscountLabel: {
-    ...typography.bodyBold,
-    color: colors.text,
-    fontSize: 13,
-  },
-  paymentMethodTitle: {
-    ...typography.captionBold,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  paymentMethodsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xxxl,
-  },
-  paymentMethodCard: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    marginHorizontal: 3,
-  },
-  paymentMethodCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySubtle,
-  },
-  paymentMethodText: {
-    ...typography.captionBold,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-  paymentMethodTextActive: {
-    color: colors.primary,
   },
   bottomBar: {
     backgroundColor: colors.surface,

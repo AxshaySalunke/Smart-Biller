@@ -18,8 +18,12 @@ import { ProductsScreen } from '../screens/ProductsScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { BackupRestoreScreen } from '../screens/BackupRestoreScreen';
+import { AddEditProductScreen } from '../screens/AddEditProductScreen';
+import { BillDetailsScreen } from '../screens/BillDetailsScreen';
+import { PaymentScreen } from '../screens/PaymentScreen';
 
 const Tab = createBottomTabNavigator();
+const RootStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 
 const SettingsStackNavigator = () => {
@@ -41,84 +45,95 @@ const SettingsStackNavigator = () => {
   );
 };
 
+const TabNavigator = () => {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabBarLabel,
+        tabBarItemStyle: styles.tabBarItem,
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+              <Home size={22} color={color} />
+            </View>
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="Billing"
+        component={BillingScreen}
+        options={{
+          tabBarLabel: 'Billing',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+              <ShoppingCart size={22} color={color} />
+            </View>
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="Products"
+        component={ProductsScreen}
+        options={{
+          tabBarLabel: 'Products',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+              <Package size={22} color={color} />
+            </View>
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="History"
+        component={HistoryScreen}
+        options={{
+          tabBarLabel: 'History',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+              <Clock size={22} color={color} />
+            </View>
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="Settings"
+        component={SettingsStackNavigator}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
+              <SettingsIcon size={22} color={color} />
+            </View>
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+};
+
 export const RootNavigator = () => {
   return (
     <NavigationContainer>
-      <Tab.Navigator
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textSecondary,
-          tabBarStyle: styles.tabBar,
-          tabBarLabelStyle: styles.tabBarLabel,
-          tabBarItemStyle: styles.tabBarItem,
-        }}
-      >
-        <Tab.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{
-            tabBarLabel: 'Home',
-            tabBarIcon: ({ color, size, focused }) => (
-              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
-                <Home size={22} color={color} />
-              </View>
-            ),
-          }}
-        />
-
-        <Tab.Screen
-          name="Billing"
-          component={BillingScreen}
-          options={{
-            tabBarLabel: 'Billing',
-            tabBarIcon: ({ color, size, focused }) => (
-              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
-                <ShoppingCart size={22} color={color} />
-              </View>
-            ),
-          }}
-        />
-
-        <Tab.Screen
-          name="Products"
-          component={ProductsScreen}
-          options={{
-            tabBarLabel: 'Products',
-            tabBarIcon: ({ color, size, focused }) => (
-              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
-                <Package size={22} color={color} />
-              </View>
-            ),
-          }}
-        />
-
-        <Tab.Screen
-          name="History"
-          component={HistoryScreen}
-          options={{
-            tabBarLabel: 'History',
-            tabBarIcon: ({ color, size, focused }) => (
-              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
-                <Clock size={22} color={color} />
-              </View>
-            ),
-          }}
-        />
-
-        <Tab.Screen
-          name="Settings"
-          component={SettingsStackNavigator}
-          options={{
-            tabBarLabel: 'Settings',
-            tabBarIcon: ({ color, size, focused }) => (
-              <View style={[styles.tabIconWrapper, focused && styles.tabIconActive]}>
-                <SettingsIcon size={22} color={color} />
-              </View>
-            ),
-          }}
-        />
-      </Tab.Navigator>
+      <RootStack.Navigator screenOptions={{ headerShown: false }}>
+        <RootStack.Screen name="MainTabs" component={TabNavigator} />
+        <RootStack.Screen name="Payment" component={PaymentScreen} />
+        <RootStack.Screen name="AddEditProduct" component={AddEditProductScreen} />
+        <RootStack.Screen name="BillDetails" component={BillDetailsScreen} />
+      </RootStack.Navigator>
     </NavigationContainer>
   );
 };

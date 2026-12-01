@@ -6,3 +6,4 @@ export * from './Modal';
 export * from './EmptyState';
 export * from './Header';
 export * from './Toast';
+export * from './SplashScreen';

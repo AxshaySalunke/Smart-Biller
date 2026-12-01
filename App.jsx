@@ -1,18 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { SplashScreen } from './src/components/common';
 import { colors } from './src/theme';
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <SafeAreaProvider>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor={colors.surface}
+        backgroundColor={showSplash ? '#FFFFFF' : colors.surface}
         translucent={false}
       />
       <RootNavigator />
+      {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
     </SafeAreaProvider>
   );
 }

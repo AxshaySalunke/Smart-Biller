@@ -23,8 +23,6 @@ import {
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button, Badge, EmptyState } from '../components/common';
 import { productService } from '../services/productService';
-import { AddEditProductModal } from './AddEditProductModal';
-import { ScannerModal } from './ScannerModal';
 
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name (A-Z)' },
@@ -41,21 +39,15 @@ export const ProductsScreen = ({ route, navigation }) => {
   const [showLowStockOnly, setShowLowStockOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Modals
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [scannerVisible, setScannerVisible] = useState(false);
-  const [scannerTargetCallback, setScannerTargetCallback] = useState(null);
-
   useEffect(() => {
     if (route.params?.filter === 'low_stock') {
       setShowLowStockOnly(true);
     }
     if (route.params?.openAddModal) {
-      setSelectedProduct(null);
-      setEditModalVisible(true);
+      navigation.setParams({ openAddModal: undefined });
+      navigation.navigate('AddEditProduct');
     }
-  }, [route.params]);
+  }, [route.params, navigation]);
 
   const loadData = useCallback(async () => {
     try {
@@ -144,10 +136,7 @@ export const ProductsScreen = ({ route, navigation }) => {
           <View style={styles.cardActionsRow}>
             <TouchableOpacity
               style={styles.actionIconBtn}
-              onPress={() => {
-                setSelectedProduct(item);
-                setEditModalVisible(true);
-              }}
+              onPress={() => navigation.navigate('AddEditProduct', { productId: item.id })}
             >
               <Edit2 size={16} color={colors.primary} />
             </TouchableOpacity>
@@ -197,10 +186,7 @@ export const ProductsScreen = ({ route, navigation }) => {
 
             <Button
               title="Add Product"
-              onPress={() => {
-                setSelectedProduct(null);
-                setEditModalVisible(true);
-              }}
+              onPress={() => navigation.navigate('AddEditProduct')}
               variant="primary"
               size="sm"
               icon={<Plus size={16} color={colors.textInverse} />}
@@ -282,36 +268,14 @@ export const ProductsScreen = ({ route, navigation }) => {
                     : 'Add products with prices, barcodes, and stock to start billing.'
                 }
                 actionTitle={searchQuery ? 'Create This Product' : 'Load Sample Products'}
-                onAction={searchQuery ? () => setEditModalVisible(true) : handleLoadDemo}
+                onAction={
+                  searchQuery
+                    ? () => navigation.navigate('AddEditProduct', { initialBarcode: searchQuery })
+                    : handleLoadDemo
+                }
               />
             )
           }
-        />
-
-        {/* Add/Edit Product Modal */}
-        <AddEditProductModal
-          visible={editModalVisible}
-          onClose={() => setEditModalVisible(false)}
-          initialProduct={selectedProduct}
-          initialBarcode={searchQuery}
-          onProductSaved={loadData}
-          onOpenScanner={cb => {
-            setScannerTargetCallback(() => cb);
-            setScannerVisible(true);
-          }}
-        />
-
-        {/* Barcode Scanner Modal */}
-        <ScannerModal
-          visible={scannerVisible}
-          onClose={() => setScannerVisible(false)}
-          onBarcodeScanned={code => {
-            setScannerVisible(false);
-            if (scannerTargetCallback) {
-              scannerTargetCallback(code);
-              setScannerTargetCallback(null);
-            }
-          }}
         />
       </View>
     </SafeAreaView>

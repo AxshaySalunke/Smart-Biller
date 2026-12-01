@@ -1,6 +1,7 @@
 import { database } from '../database';
 import { Q } from '@nozbe/watermelondb';
 import { settingsService } from './settingsService';
+import { convertQuantity } from '../utils/units';
 
 // Money utility: calculations in paise (cents) to eliminate floating-point rounding errors
 export const toPaise = (rupees) => Math.round((Number(rupees) || 0) * 100);
@@ -163,8 +164,12 @@ class BillingService {
             const product = await this.getProductsCollection().find(item.productId);
             if (product) {
               const prevStock = product.stockQuantity || 0;
-              const soldQty = Number(item.quantity) || 1;
-              const newStock = Math.max(0, prevStock - soldQty);
+              const soldQty = convertQuantity(
+                Number(item.quantity) || 1,
+                item.unit || product.unit,
+                product.unit
+              );
+              const newStock = Math.max(0, Number((prevStock - soldQty).toFixed(6)));
 
               await product.update(p => {
                 p.stockQuantity = newStock;
@@ -296,8 +301,12 @@ class BillingService {
               const product = await this.getProductsCollection().find(item.productId);
               if (product) {
                 const prevStock = product.stockQuantity || 0;
-                const returnQty = Number(item.quantity) || 1;
-                const newStock = prevStock + returnQty;
+                const returnQty = convertQuantity(
+                  Number(item.quantity) || 1,
+                  item.unit || product.unit,
+                  product.unit
+                );
+                const newStock = Number((prevStock + returnQty).toFixed(6));
 
                 await product.update(p => {
                   p.stockQuantity = newStock;

@@ -91,6 +91,7 @@ const styles = StyleSheet.create({
   dialog: {
     width: '100%',
     maxHeight: '90%',
+    flexShrink: 1,
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
     overflow: 'hidden',
@@ -99,6 +100,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexShrink: 0,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
@@ -132,12 +134,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   body: {
-    maxHeight: '80%',
+    flexGrow: 0,
+    flexShrink: 1,
   },
   bodyContent: {
     padding: spacing.lg,
   },
   footer: {
+    flexShrink: 0,
     padding: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.borderLight,

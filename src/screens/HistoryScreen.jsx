@@ -20,7 +20,6 @@ import {
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
-import { BillDetailsModal } from './BillDetailsModal';
 
 const DATE_FILTERS = [
   { id: 'all', label: 'All Bills' },
@@ -38,16 +37,13 @@ export const HistoryScreen = ({ route, navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Bill Details Modal
-  const [detailsModalVisible, setDetailsModalVisible] = useState(false);
-  const [selectedBillId, setSelectedBillId] = useState(null);
-
   useEffect(() => {
     if (route.params?.selectedBillId) {
-      setSelectedBillId(route.params.selectedBillId);
-      setDetailsModalVisible(true);
+      const billId = route.params.selectedBillId;
+      navigation.setParams({ selectedBillId: undefined });
+      navigation.navigate('BillDetails', { billId });
     }
-  }, [route.params?.selectedBillId]);
+  }, [route.params?.selectedBillId, navigation]);
 
   const loadBills = useCallback(async () => {
     try {
@@ -98,10 +94,7 @@ export const HistoryScreen = ({ route, navigation }) => {
     return (
       <Card
         style={[styles.billCard, isCancelled && styles.billCardCancelled]}
-        onPress={() => {
-          setSelectedBillId(item.id);
-          setDetailsModalVisible(true);
-        }}
+        onPress={() => navigation.navigate('BillDetails', { billId: item.id })}
       >
         <View style={styles.billCardLeft}>
           <View style={[styles.billIconCircle, isCancelled && styles.billIconCircleCancelled]}>
@@ -204,18 +197,10 @@ export const HistoryScreen = ({ route, navigation }) => {
                     : 'Generated sales receipts will appear here chronologically.'
                 }
                 actionTitle="Create a Bill"
-                onAction={() => navigation.navigate('Billing')}
+                onAction={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
               />
             )
           }
-        />
-
-        {/* Bill Details Modal */}
-        <BillDetailsModal
-          visible={detailsModalVisible}
-          billId={selectedBillId}
-          onClose={() => setDetailsModalVisible(false)}
-          onBillUpdated={loadBills}
         />
       </View>
     </SafeAreaView>

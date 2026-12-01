@@ -3,9 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
+  Alert,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import {
@@ -13,12 +11,10 @@ import {
   Printer,
   Share2,
   PlusCircle,
-  FileText,
-  CreditCard,
-  User,
+  QrCode,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
-import { Modal, Button, Badge } from '../components/common';
+import { Modal, Button, Badge, Input } from '../components/common';
 import { pdfService } from '../services/pdfService';
 import { settingsService } from '../services/settingsService';
 
@@ -31,18 +27,28 @@ export const BillSuccessModal = ({
 }) => {
   const [shopDetails, setShopDetails] = useState({});
   const [upiUri, setUpiUri] = useState(null);
+  const [upiIdInput, setUpiIdInput] = useState('');
+  const [upiError, setUpiError] = useState('');
+  const [savingUpi, setSavingUpi] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [sharing, setSharing] = useState(false);
+
+  const isUpiPayment = (bill?.paymentMethod || '').toLowerCase() === 'upi';
 
   const loadSettingsAndUpi = useCallback(async () => {
     try {
       const details = await settingsService.getShopDetails();
-      setShopDetails(details);
+      const safeDetails = details || {};
+      setShopDetails(safeDetails);
+      setUpiError('');
 
-      if (details.merchantUpiId && details.merchantUpiId.trim() && bill) {
+      const savedUpi = safeDetails.merchantUpiId ? safeDetails.merchantUpiId.trim() : '';
+      setUpiIdInput(savedUpi);
+
+      if (bill && (bill.paymentMethod || '').toLowerCase() === 'upi' && savedUpi) {
         const uri = pdfService.generateUpiUri({
-          merchantUpiId: details.merchantUpiId,
-          shopName: details.name,
+          merchantUpiId: savedUpi,
+          shopName: safeDetails.name,
           amount: bill.finalAmount,
           billNumber: bill.billNumber,
         });
@@ -61,7 +67,40 @@ export const BillSuccessModal = ({
     }
   }, [visible, bill, loadSettingsAndUpi]);
 
-  if (!visible || !bill) return null;
+  if (!visible || !bill) {
+    return null;
+  }
+
+  const handleSaveUpiId = async () => {
+    const trimmedUpi = upiIdInput.trim();
+    if (!trimmedUpi || !trimmedUpi.includes('@') || /\s/.test(trimmedUpi)) {
+      setUpiError('Please enter a valid UPI ID (e.g. yourshop@upi)');
+      return;
+    }
+
+    try {
+      setSavingUpi(true);
+      setUpiError('');
+      const updatedDetails = {
+        ...shopDetails,
+        merchantUpiId: trimmedUpi,
+      };
+      await settingsService.saveShopDetails(updatedDetails);
+      setShopDetails(updatedDetails);
+
+      const uri = pdfService.generateUpiUri({
+        merchantUpiId: trimmedUpi,
+        shopName: updatedDetails.name,
+        amount: bill.finalAmount,
+        billNumber: bill.billNumber,
+      });
+      setUpiUri(uri);
+    } catch (err) {
+      setUpiError(err.message || 'Failed to save UPI ID');
+    } finally {
+      setSavingUpi(false);
+    }
+  };
 
   const handlePrint = async () => {
     try {
@@ -74,6 +113,7 @@ export const BillSuccessModal = ({
       });
     } catch (err) {
       console.error('Print failed:', err);
+      Alert.alert('Print Failed', err.message || 'Unable to print invoice.');
     } finally {
       setPrinting(false);
     }
@@ -82,7 +122,7 @@ export const BillSuccessModal = ({
   const handleShare = async () => {
     try {
       setSharing(true);
-      const { filePath } = await pdfService.saveInvoiceHtmlFile({
+      const { filePath } = await pdfService.saveInvoicePdfFile({
         bill,
         items,
         shopDetails,
@@ -94,6 +134,7 @@ export const BillSuccessModal = ({
       });
     } catch (err) {
       console.error('Share failed:', err);
+      Alert.alert('Share Failed', err.message || 'Unable to generate PDF invoice.');
     } finally {
       setSharing(false);
     }
@@ -104,7 +145,7 @@ export const BillSuccessModal = ({
       visible={visible}
       onClose={onClose}
       title="Bill Completed Successfully"
-      subtitle={`Saved permanently to offline database`}
+      subtitle="Saved permanently to offline database"
       footer={
         <View style={styles.footerRow}>
           <Button
@@ -113,12 +154,12 @@ export const BillSuccessModal = ({
             variant="primary"
             size="lg"
             icon={<PlusCircle size={20} color={colors.textInverse} />}
-            style={{ flex: 1 }}
+            style={styles.startNewBillBtn}
           />
         </View>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container}>
+      <View style={styles.container}>
         {/* Success Icon */}
         <View style={styles.successIconCircle}>
           <CheckCircle size={44} color={colors.primary} />
@@ -146,7 +187,9 @@ export const BillSuccessModal = ({
           <View style={styles.metaDivider} />
           <View style={styles.metaRow}>
             <Text style={styles.metaLabel}>Items Billed</Text>
-            <Text style={styles.metaValue}>{items ? items.length : 0} items</Text>
+            <Text style={styles.metaValue}>
+              {items?.length === 1 ? '1 item' : `${items ? items.length : 0} items`}
+            </Text>
           </View>
           {bill.customerName ? (
             <>
@@ -159,23 +202,52 @@ export const BillSuccessModal = ({
           ) : null}
         </View>
 
-        {/* Dynamic UPI Payment QR (Offline Generated) */}
-        {upiUri ? (
-          <View style={styles.qrContainer}>
-            <Text style={styles.qrHeader}>Customer UPI Payment QR</Text>
-            <Text style={styles.qrSub}>Scan with any UPI app to pay ₹{Number(bill.finalAmount).toFixed(2)}</Text>
-            <View style={styles.qrWrapper}>
-              <QRCode value={upiUri} size={150} />
+        {/* Dynamic UPI Payment QR (shown only when UPI payment is selected) */}
+        {isUpiPayment ? (
+          upiUri ? (
+            <View style={styles.qrContainer}>
+              <Text style={styles.qrHeader}>Customer UPI Payment QR</Text>
+              <Text style={styles.qrSub}>
+                Scan with any UPI app to pay ₹{Number(bill.finalAmount).toFixed(2)}
+              </Text>
+              <View style={styles.qrWrapper}>
+                <QRCode value={upiUri} size={150} />
+              </View>
+              <Text style={styles.qrMerchant}>{shopDetails.merchantUpiId}</Text>
             </View>
-            <Text style={styles.qrMerchant}>{shopDetails.merchantUpiId}</Text>
-          </View>
-        ) : (
-          <View style={styles.noQrHint}>
-            <Text style={styles.noQrText}>
-              💡 Tip: Set up your UPI ID in Settings to show instant customer payment QR codes on every bill.
-            </Text>
-          </View>
-        )}
+          ) : (
+            <View style={styles.upiSetupCard}>
+              <View style={styles.upiSetupHeader}>
+                <QrCode size={18} color={colors.primary} />
+                <Text style={styles.upiSetupTitle}>Enter Merchant UPI ID for QR</Text>
+              </View>
+              <Text style={styles.upiSetupSub}>
+                Add your UPI ID once to show the ₹{Number(bill.finalAmount).toFixed(2)} payment QR code.
+              </Text>
+              <Input
+                value={upiIdInput}
+                onChangeText={val => {
+                  setUpiIdInput(val);
+                  if (upiError) {
+                    setUpiError('');
+                  }
+                }}
+                placeholder="e.g. yourshop@upi"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                error={upiError}
+                containerStyle={styles.upiInputContainer}
+              />
+              <Button
+                title="Save & Generate QR"
+                onPress={handleSaveUpiId}
+                variant="primary"
+                size="md"
+                loading={savingUpi}
+              />
+            </View>
+          )
+        ) : null}
 
         {/* Action Buttons: Print & Share */}
         <View style={styles.actionsRow}>
@@ -186,7 +258,7 @@ export const BillSuccessModal = ({
             size="md"
             icon={<Printer size={18} color={colors.primary} />}
             loading={printing}
-            style={{ flex: 1, marginRight: spacing.sm }}
+            style={styles.printBtn}
           />
           <Button
             title="Share Receipt"
@@ -195,10 +267,10 @@ export const BillSuccessModal = ({
             size="md"
             icon={<Share2 size={18} color={colors.text} />}
             loading={sharing}
-            style={{ flex: 1 }}
+            style={styles.shareBtn}
           />
         </View>
-      </ScrollView>
+      </View>
     </Modal>
   );
 };
@@ -206,7 +278,6 @@ export const BillSuccessModal = ({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    paddingBottom: spacing.md,
   },
   successIconCircle: {
     width: 68,
@@ -296,24 +367,52 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },
-  noQrHint: {
+  upiSetupCard: {
     width: '100%',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    marginBottom: spacing.md,
+    backgroundColor: colors.primarySubtle,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
   },
-  noQrText: {
+  upiSetupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  upiSetupTitle: {
+    ...typography.bodyBold,
+    color: colors.primaryHover,
+    marginLeft: spacing.xs,
+    fontSize: 14,
+  },
+  upiSetupSub: {
     ...typography.caption,
     color: colors.textSecondary,
-    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  upiInputContainer: {
+    marginBottom: spacing.sm,
   },
   actionsRow: {
     flexDirection: 'row',
     width: '100%',
     marginTop: spacing.xs,
   },
+  printBtn: {
+    flex: 1,
+    marginRight: spacing.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  shareBtn: {
+    flex: 1,
+    paddingHorizontal: spacing.sm,
+  },
   footerRow: {
+    width: '100%',
+  },
+  startNewBillBtn: {
     width: '100%',
   },
 });

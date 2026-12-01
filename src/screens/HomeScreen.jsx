@@ -179,7 +179,7 @@ export const HomeScreen = ({ navigation }) => {
           {/* New Bill */}
           <TouchableOpacity
             style={[styles.quickCard, styles.quickCardPrimary]}
-            onPress={() => navigation.navigate('Billing')}
+            onPress={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
             activeOpacity={0.8}
           >
             <View style={[styles.quickIconCircle, { backgroundColor: '#FFFFFF' }]}>
@@ -205,7 +205,7 @@ export const HomeScreen = ({ navigation }) => {
           {/* Add Product */}
           <TouchableOpacity
             style={styles.quickCard}
-            onPress={() => navigation.navigate('Products', { openAddModal: true })}
+            onPress={() => navigation.navigate('AddEditProduct')}
             activeOpacity={0.8}
           >
             <View style={[styles.quickIconCircle, { backgroundColor: '#FEF3C7' }]}>
@@ -269,14 +269,14 @@ export const HomeScreen = ({ navigation }) => {
             title="No Sales Today Yet"
             description="Create your first bill to see live revenue statistics and transaction summaries."
             actionTitle="Start New Bill"
-            onAction={() => navigation.navigate('Billing')}
+            onAction={() => navigation.navigate('Billing', { startNewBill: Date.now() })}
           />
         ) : (
           stats.recentBills.map(bill => (
             <Card
               key={bill.id}
               style={styles.transactionCard}
-              onPress={() => navigation.navigate('History', { selectedBillId: bill.id })}
+              onPress={() => navigation.navigate('BillDetails', { billId: bill.id })}
             >
               <View style={styles.transLeft}>
                 <View style={styles.transIconCircle}>
