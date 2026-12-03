@@ -23,7 +23,7 @@ import {
   QrCode,
   CirclePause,
 } from 'lucide-react-native';
-import { colors, spacing, radii, typography, shadows } from '../theme';
+import { colors, spacing, radii, typography, shadows, fonts } from '../theme';
 import { Button, Input, Card, Badge, EmptyState } from '../components/common';
 import { billingService } from '../services/billingService';
 import { settingsService } from '../services/settingsService';
@@ -85,6 +85,8 @@ export const PaymentScreen = ({ route, navigation }) => {
     return translatePaymentMethod(paymentMethod || 'cash');
   }, [paymentMethod, translatePaymentMethod]);
 
+  const isCustomerInfoValid = Boolean(customerName.trim() && customerPhone.trim());
+
   const handleGoBack = () => {
     if (paymentCompleted) {
       navigation.navigate('MainTabs', { screen: 'Billing' });
@@ -110,6 +112,10 @@ export const PaymentScreen = ({ route, navigation }) => {
   const handleCompletePayment = async () => {
     if (paymentCompleted) {
       setSuccessModalVisible(true);
+      return;
+    }
+
+    if (!isCustomerInfoValid) {
       return;
     }
 
@@ -406,6 +412,11 @@ export const PaymentScreen = ({ route, navigation }) => {
                 <Text style={styles.bottomTotalAmount}>
                   ₹{billSummary.finalAmount.toFixed(2)}
                 </Text>
+                {!isCustomerInfoValid && (
+                  <Text style={styles.customerRequiredHint}>
+                    {t('payment.customerRequiredHint')}
+                  </Text>
+                )}
               </View>
 
               <Button
@@ -414,7 +425,13 @@ export const PaymentScreen = ({ route, navigation }) => {
                 variant="primary"
                 size="lg"
                 loading={submitting}
-                icon={<CheckCircle2 size={18} color={colors.textInverse} />}
+                disabled={!isCustomerInfoValid}
+                icon={
+                  <CheckCircle2
+                    size={18}
+                    color={!isCustomerInfoValid ? colors.textMuted : colors.textInverse}
+                  />
+                }
                 style={styles.completeButton}
               />
             </View>
@@ -571,8 +588,8 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   billDiscountInputText: {
+    fontFamily: fonts.semiBold,
     textAlign: 'right',
-    fontWeight: '600',
   },
   sectionCard: {
     padding: spacing.lg,
@@ -689,6 +706,12 @@ const styles = StyleSheet.create({
     ...typography.priceLarge,
     color: colors.primary,
     fontSize: 24,
+  },
+  customerRequiredHint: {
+    ...typography.caption,
+    color: colors.warning,
+    fontSize: 11,
+    marginTop: 2,
   },
   completeButton: {
     minWidth: 168,

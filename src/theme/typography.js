@@ -1,74 +1,65 @@
-// Typography styles and presets
-import { Platform } from 'react-native';
+// Typography styles and presets - Plus Jakarta Sans (400, 500, 600, 700, 800)
 
-const fontFamily = Platform.select({
-  android: 'Roboto',
-  ios: 'System',
-  default: 'System',
-});
+export const fonts = {
+  regular: 'PlusJakartaSans-Regular',
+  medium: 'PlusJakartaSans-Medium',
+  semiBold: 'PlusJakartaSans-SemiBold',
+  bold: 'PlusJakartaSans-Bold',
+  extraBold: 'PlusJakartaSans-ExtraBold',
+};
 
 export const typography = {
   h1: {
-    fontFamily,
+    fontFamily: fonts.bold,
     fontSize: 26,
-    fontWeight: '700',
     lineHeight: 32,
     letterSpacing: -0.5,
   },
   h2: {
-    fontFamily,
+    fontFamily: fonts.bold,
     fontSize: 20,
-    fontWeight: '700',
     lineHeight: 26,
     letterSpacing: -0.3,
   },
   h3: {
-    fontFamily,
+    fontFamily: fonts.semiBold,
     fontSize: 17,
-    fontWeight: '600',
     lineHeight: 22,
   },
   body: {
-    fontFamily,
+    fontFamily: fonts.regular,
     fontSize: 15,
-    fontWeight: '400',
     lineHeight: 20,
   },
   bodyBold: {
-    fontFamily,
+    fontFamily: fonts.semiBold,
     fontSize: 15,
-    fontWeight: '600',
     lineHeight: 20,
   },
   callout: {
-    fontFamily,
+    fontFamily: fonts.medium,
     fontSize: 14,
-    fontWeight: '500',
     lineHeight: 18,
   },
   caption: {
-    fontFamily,
+    fontFamily: fonts.regular,
     fontSize: 12,
-    fontWeight: '400',
     lineHeight: 16,
   },
   captionBold: {
-    fontFamily,
+    fontFamily: fonts.semiBold,
     fontSize: 12,
-    fontWeight: '600',
     lineHeight: 16,
   },
   priceLarge: {
-    fontFamily,
+    fontFamily: fonts.extraBold,
     fontSize: 28,
-    fontWeight: '800',
     lineHeight: 34,
     letterSpacing: -0.5,
   },
   priceMedium: {
-    fontFamily,
+    fontFamily: fonts.bold,
     fontSize: 18,
-    fontWeight: '700',
     lineHeight: 24,
   },
 };

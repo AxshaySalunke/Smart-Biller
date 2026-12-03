@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, View } from 'react-native';
-import { colors, spacing, radii, typography, shadows } from '../../theme';
+import { colors, spacing, radii, typography, shadows, fonts } from '../../theme';
 
 export const Button = ({
   title,
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   // Text Styles
   textBase: {
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
     textAlign: 'center',
   },
   smText: {
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
   },
   lgText: {
     ...typography.h3,
+    fontFamily: fonts.bold,
     fontSize: 16,
   },
   primaryText: {

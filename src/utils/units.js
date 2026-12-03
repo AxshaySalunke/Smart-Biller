@@ -28,7 +28,7 @@ const VOLUME_FACTORS = {
 
 const UNIT_DISPLAY_LABELS = {
   kg: 'kg',
-  gm: 'gm (gram)',
+  gm: 'gm',
   ltr: 'ltr',
   ml: 'ml',
 };

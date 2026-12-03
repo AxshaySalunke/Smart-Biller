@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
-import { colors, spacing, radii, typography } from '../../theme';
+import { colors, spacing, radii, typography, fonts } from '../../theme';
 
 export const Input = ({
   label,
@@ -156,9 +156,9 @@ const styles = StyleSheet.create({
     marginLeft: spacing.xs,
   },
   clearText: {
+    fontFamily: fonts.bold,
     fontSize: 11,
     color: colors.textSecondary,
-    fontWeight: '700',
   },
   errorText: {
     ...typography.caption,

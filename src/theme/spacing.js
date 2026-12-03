@@ -17,6 +17,7 @@ export const radii = {
   md: 12,
   lg: 16,
   xl: 20,
+  xxl: 24,
   full: 9999,
 };
 
@@ -36,7 +37,7 @@ export const shadows = {
     elevation: 6,
   },
   button: {
-    shadowColor: '#059669',
+    shadowColor: '#079B6C',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 4,

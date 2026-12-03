@@ -9,7 +9,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { colors, spacing, radii, typography, shadows } from '../../theme';
+import { colors, spacing, radii, typography, shadows, fonts } from '../../theme';
 
 export const Modal = ({
   visible,
@@ -129,9 +129,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeText: {
+    fontFamily: fonts.bold,
     fontSize: 14,
     color: colors.textSecondary,
-    fontWeight: '700',
   },
   body: {
     flexGrow: 0,

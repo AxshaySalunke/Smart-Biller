@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors, radii, spacing, typography } from '../../theme';
+import { colors, radii, spacing, typography, fonts } from '../../theme';
 
 export const Badge = ({
   label,
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   text: {
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
   },
   smText: {
     ...typography.captionBold,

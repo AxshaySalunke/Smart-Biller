@@ -3,28 +3,28 @@
 
 export const colors = {
   // Primary - Emerald Palette
-  primary: '#059669',       // Emerald 600 - Main buttons, active states, key branding
-  primaryHover: '#047857',  // Emerald 700 - Pressed state
+  primary: '#079B6C',       // Primary green - Main buttons, active states, key branding
+  primaryHover: '#075B49',  // Dark green - Pressed/dark accent state
   primaryLight: '#10B981',  // Emerald 500 - Accents
-  primarySubtle: '#ECFDF5', // Emerald 50 - Card highlights, active chips
+  primarySubtle: '#E9FAF2', // Mint background - Card highlights, active chips, mint surfaces
   primaryBorder: '#A7F3D0', // Emerald 200 - Accent borders
 
   // Backgrounds
-  background: '#F8FAF9',    // Warm off-white canvas
+  background: '#F6FAF8',    // Screen background
   surface: '#FFFFFF',       // Card & sheet surface
   surfaceRaised: '#FFFFFF', // Elevated cards & modals
   surfaceMuted: '#F3F4F6',  // Disabled/subtle backgrounds
 
-  // Text - Charcoal & Slate
-  text: '#111827',          // Dark charcoal - Headings, main numbers
-  textSecondary: '#4B5563',  // Slate gray - Labels, subtitles
-  textMuted: '#9CA3AF',      // Light slate - Placeholders, disabled text
-  textInverse: '#FFFFFF',    // White text on dark/colored buttons
+  // Text - Navy Charcoal & Cool Slate
+  text: '#152238',          // Primary text - Headings, main numbers
+  textSecondary: '#64748B', // Secondary text - Labels, subtitles
+  textMuted: '#9CA3AF',     // Light slate - Placeholders, disabled text
+  textInverse: '#FFFFFF',   // White text on dark/colored buttons
 
   // Borders & Dividers
   border: '#E5E7EB',        // Default subtle line
   borderLight: '#F3F4F6',   // Very faint separator
-  borderFocus: '#059669',   // Input focus ring
+  borderFocus: '#079B6C',   // Input focus ring
 
   // Status & Feedback
   success: '#10B981',       // Success badges, paid indicators
