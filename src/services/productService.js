@@ -1,5 +1,6 @@
 import { database } from '../database';
 import { Q } from '@nozbe/watermelondb';
+import { sanitizeBarcode, barcodesMatch } from '../utils/barcode';
 
 class ProductService {
   getCollection() {
@@ -72,13 +73,22 @@ class ProductService {
   }
 
   async getProductByBarcode(barcode) {
-    if (!barcode) return null;
+    const cleanBarcode = sanitizeBarcode(barcode);
+    if (!cleanBarcode) return null;
     try {
-      const cleanBarcode = barcode.trim();
-      const records = await this.getCollection()
+      const exactRecords = await this.getCollection()
         .query(Q.where('barcode', cleanBarcode))
         .fetch();
-      return records.length > 0 ? records[0] : null;
+      if (exactRecords.length > 0) {
+        return exactRecords[0];
+      }
+
+      // Fallback: match normalized variants (leading zeros, spaces, dashes, GS1 GTIN prefixes, case)
+      const candidates = await this.getCollection()
+        .query(Q.where('barcode', Q.notEq('')))
+        .fetch();
+      const matched = candidates.find(p => barcodesMatch(p.barcode, cleanBarcode));
+      return matched || null;
     } catch (error) {
       console.error(`Error finding product by barcode ${barcode}:`, error);
       return null;
@@ -86,13 +96,14 @@ class ProductService {
   }
 
   async isBarcodeTaken(barcode, excludeId = null) {
-    if (!barcode || !barcode.trim()) return false;
-    const cleanBarcode = barcode.trim();
-    const records = await this.getCollection()
-      .query(Q.where('barcode', cleanBarcode))
+    const cleanBarcode = sanitizeBarcode(barcode);
+    if (!cleanBarcode) return false;
+    const candidates = await this.getCollection()
+      .query(Q.where('barcode', Q.notEq('')))
       .fetch();
-    if (records.length === 0) return false;
-    if (excludeId && records.length === 1 && records[0].id === excludeId) return false;
+    const matches = candidates.filter(p => barcodesMatch(p.barcode, cleanBarcode));
+    if (matches.length === 0) return false;
+    if (excludeId && matches.every(p => p.id === excludeId)) return false;
     return true;
   }
 
@@ -115,17 +126,18 @@ class ProductService {
       throw new Error('Product name is required');
     }
 
-    if (barcode && barcode.trim()) {
-      const exists = await this.isBarcodeTaken(barcode.trim());
+    const cleanBarcode = sanitizeBarcode(barcode);
+    if (cleanBarcode) {
+      const exists = await this.isBarcodeTaken(cleanBarcode);
       if (exists) {
-        throw new Error(`A product with barcode "${barcode.trim()}" already exists.`);
+        throw new Error(`A product with barcode "${cleanBarcode}" already exists.`);
       }
     }
 
     let createdProduct = null;
     await database.write(async () => {
       createdProduct = await this.getCollection().create(product => {
-        product.barcode = (barcode || '').trim();
+        product.barcode = cleanBarcode;
         product.name = name.trim();
         product.brand = (brand || '').trim();
         product.category = (category || 'General').trim();
@@ -162,16 +174,17 @@ class ProductService {
       description,
     } = data;
 
-    if (barcode && barcode.trim()) {
-      const exists = await this.isBarcodeTaken(barcode.trim(), id);
+    const cleanBarcode = barcode !== undefined ? sanitizeBarcode(barcode) : undefined;
+    if (cleanBarcode) {
+      const exists = await this.isBarcodeTaken(cleanBarcode, id);
       if (exists) {
-        throw new Error(`A product with barcode "${barcode.trim()}" already exists.`);
+        throw new Error(`A product with barcode "${cleanBarcode}" already exists.`);
       }
     }
 
     await database.write(async () => {
       await product.update(p => {
-        if (barcode !== undefined) p.barcode = barcode ? barcode.trim() : '';
+        if (cleanBarcode !== undefined) p.barcode = cleanBarcode;
         if (name !== undefined) p.name = name.trim();
         if (brand !== undefined) p.brand = brand ? brand.trim() : '';
         if (category !== undefined) p.category = category ? category.trim() : 'General';

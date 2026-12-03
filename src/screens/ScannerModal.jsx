@@ -14,6 +14,7 @@ import { X, Zap, ZapOff, Keyboard, Camera as CameraIcon } from 'lucide-react-nat
 import { colors, spacing, radii, typography } from '../theme';
 import { Button } from '../components/common';
 import { useTranslation } from '../i18n';
+import { sanitizeBarcode } from '../utils/barcode';
 
 export const ScannerModal = ({
   visible,
@@ -24,6 +25,7 @@ export const ScannerModal = ({
   const { t } = useTranslation();
   const [hasPermission, setHasPermission] = useState(false);
   const [torchMode, setTorchMode] = useState('off');
+  const [zoom, setZoom] = useState(1.0);
   const [manualMode, setManualMode] = useState(false);
   const [manualBarcode, setManualBarcode] = useState('');
   const lastScannedTime = useRef(0);
@@ -53,19 +55,23 @@ export const ScannerModal = ({
 
   useEffect(() => {
     if (visible) {
+      lastScannedTime.current = 0;
+      lastScannedCode.current = '';
+      setManualMode(false);
+      setZoom(1.0);
       checkCameraPermission();
     }
   }, [visible, checkCameraPermission]);
 
   const handleBarcodeRead = event => {
-    const code = event.nativeEvent ? event.nativeEvent.codeStringValue : event.codeStringValue;
-    if (!code || !code.trim()) return;
+    const rawCode = event?.nativeEvent ? event.nativeEvent.codeStringValue : event?.codeStringValue;
+    const trimmedCode = sanitizeBarcode(rawCode);
+    if (!trimmedCode) return;
 
-    const trimmedCode = code.trim();
     const now = Date.now();
 
-    // Duplicate scan protection / debounce (1.5 seconds)
-    if (trimmedCode === lastScannedCode.current && now - lastScannedTime.current < 1500) {
+    // Duplicate scan protection / debounce (1.2 seconds)
+    if (trimmedCode === lastScannedCode.current && now - lastScannedTime.current < 1200) {
       return;
     }
 
@@ -83,8 +89,8 @@ export const ScannerModal = ({
   };
 
   const handleManualSubmit = () => {
-    if (!manualBarcode.trim()) return;
-    const code = manualBarcode.trim();
+    const code = sanitizeBarcode(manualBarcode);
+    if (!code) return;
     setManualBarcode('');
     setManualMode(false);
     if (onBarcodeScanned) {
@@ -105,8 +111,19 @@ export const ScannerModal = ({
         <Text style={styles.headerTitle}>{title || t('scanner.defaultTitle')}</Text>
 
         <View style={styles.topRightActions}>
+          {!manualMode && (
+            <TouchableOpacity
+              style={[styles.iconButton, zoom > 1.0 && styles.iconButtonActive]}
+              onPress={() => setZoom(prev => (prev > 1.0 ? 1.0 : 2.0))}
+            >
+              <Text style={[styles.zoomText, zoom > 1.0 && styles.zoomTextActive]}>
+                {zoom > 1.0 ? '2x' : '1x'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
-            style={[styles.iconButton, torchMode === 'on' && styles.iconButtonActive]}
+            style={[styles.iconButton, torchMode === 'on' && styles.iconButtonActive, { marginLeft: spacing.sm }]}
             onPress={() => setTorchMode(prev => (prev === 'on' ? 'off' : 'on'))}
           >
             {torchMode === 'on' ? <Zap size={22} color={colors.primary} /> : <ZapOff size={22} color="#FFFFFF" />}
@@ -134,7 +151,8 @@ export const ScannerModal = ({
               onChangeText={setManualBarcode}
               placeholder={t('scanner.manualPlaceholder')}
               placeholderTextColor="#9CA3AF"
-              keyboardType="number-pad"
+              keyboardType="default"
+              autoCapitalize="none"
               autoFocus
               onSubmitEditing={handleManualSubmit}
             />
@@ -171,6 +189,9 @@ export const ScannerModal = ({
             style={StyleSheet.absoluteFill}
             cameraType={CameraType.Back}
             scanBarcode={true}
+            scanThrottleDelay={400}
+            focusMode="on"
+            zoom={zoom}
             onReadCode={handleBarcodeRead}
             torchMode={torchMode}
           />
@@ -234,6 +255,14 @@ const styles = StyleSheet.create({
   },
   iconButtonActive: {
     backgroundColor: '#FFFFFF',
+  },
+  zoomText: {
+    ...typography.captionBold,
+    color: '#FFFFFF',
+    fontSize: 13,
+  },
+  zoomTextActive: {
+    color: colors.primary,
   },
   cameraWrapper: {
     flex: 1,

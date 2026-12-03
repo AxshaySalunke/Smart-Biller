@@ -14,6 +14,7 @@ import { ArrowLeft, QrCode, Package, Tag } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import { Card, Input, Button } from '../components/common';
 import { productService } from '../services/productService';
+import { barcodeLookupService } from '../services/barcodeLookupService';
 import { ScannerModal } from './ScannerModal';
 import { useTranslation } from '../i18n';
 
@@ -55,7 +56,14 @@ export const AddEditProductScreen = ({ route, navigation }) => {
   const [initializing, setInitializing] = useState(Boolean(productId && !initialProduct));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lookupStatus, setLookupStatus] = useState(null);
   const [scannerVisible, setScannerVisible] = useState(false);
+  const nameRef = useRef(name);
+  nameRef.current = name;
+  const brandRef = useRef(brand);
+  brandRef.current = brand;
+  const descRef = useRef(description);
+  descRef.current = description;
 
   const populateFields = product => {
     setBarcode(product.barcode || '');
@@ -79,11 +87,49 @@ export const AddEditProductScreen = ({ route, navigation }) => {
     setDescription(product.description || '');
   };
 
+  const runOnlineBarcodeLookup = async rawCode => {
+    const code = (rawCode || '').trim();
+    if (!code) {
+      return;
+    }
+
+    setLookupStatus({
+      type: 'loading',
+      text: tRef.current('addEditProduct.lookingUpBarcode', { code }),
+    });
+
+    const match = await barcodeLookupService.lookupBarcodeOnline(code);
+    if (match) {
+      if (!nameRef.current.trim() && match.name) {
+        setName(match.name);
+      }
+      if (!brandRef.current.trim() && match.brand) {
+        setBrand(match.brand);
+      }
+      if (match.category) {
+        setCategory(match.category);
+      }
+      if (!descRef.current.trim() && match.description) {
+        setDescription(match.description);
+      }
+      setLookupStatus({
+        type: 'found',
+        text: tRef.current('addEditProduct.lookupFound', { name: match.name }),
+      });
+    } else {
+      setLookupStatus({
+        type: 'info',
+        text: tRef.current('addEditProduct.lookupNotFound', { code }),
+      });
+    }
+  };
+
   useEffect(() => {
     let active = true;
 
     const init = async () => {
       setError('');
+      setLookupStatus(null);
 
       try {
         const cats = await productService.getCategories();
@@ -144,6 +190,12 @@ export const AddEditProductScreen = ({ route, navigation }) => {
         setTaxPercentage(0);
         setDescription('');
         setInitializing(false);
+        if (initialBarcode && initialBarcode.trim()) {
+          nameRef.current = '';
+          brandRef.current = '';
+          descRef.current = '';
+          runOnlineBarcodeLookup(initialBarcode);
+        }
       }
     };
 
@@ -267,6 +319,31 @@ export const AddEditProductScreen = ({ route, navigation }) => {
               showsVerticalScrollIndicator={false}
             >
               {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+
+              {lookupStatus ? (
+                <View
+                  style={[
+                    styles.lookupBanner,
+                    lookupStatus.type === 'found' && styles.lookupBannerFound,
+                  ]}
+                >
+                  {lookupStatus.type === 'loading' ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.primary}
+                      style={styles.lookupSpinner}
+                    />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.lookupBannerText,
+                      lookupStatus.type === 'found' && styles.lookupBannerTextFound,
+                    ]}
+                  >
+                    {lookupStatus.text}
+                  </Text>
+                </View>
+              ) : null}
 
               {/* Basic Product Information */}
               <Card style={styles.sectionCard}>
@@ -450,6 +527,9 @@ export const AddEditProductScreen = ({ route, navigation }) => {
         onBarcodeScanned={code => {
           setBarcode(code);
           setScannerVisible(false);
+          if (!isEditing && !nameRef.current.trim()) {
+            runOnlineBarcodeLookup(code);
+          }
         }}
         title={t('addEditProduct.scannerTitle')}
       />
@@ -524,6 +604,31 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radii.sm,
     marginBottom: spacing.md,
+  },
+  lookupBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    borderRadius: radii.sm,
+    marginBottom: spacing.md,
+  },
+  lookupBannerFound: {
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primaryBorder,
+  },
+  lookupSpinner: {
+    marginRight: spacing.sm,
+  },
+  lookupBannerText: {
+    ...typography.captionBold,
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  lookupBannerTextFound: {
+    color: colors.primaryHover,
   },
   sectionCard: {
     padding: spacing.lg,

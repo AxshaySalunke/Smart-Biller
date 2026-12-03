@@ -27,7 +27,9 @@ import {
   SlidersHorizontal,
   ShoppingCart,
   Package,
-  X,
+  Lock,
+  ScanLine,
+  Pencil,
 } from 'lucide-react-native';
 import { colors, spacing, radii, typography, shadows, scaleToPixel } from '../theme';
 import { Button, Input, Card, Modal } from '../components/common';
@@ -301,6 +303,9 @@ export const BillingScreen = ({ route, navigation }) => {
     setManualName(val);
     if (selectedManualProduct && selectedManualProduct.name !== val) {
       setSelectedManualProduct(null);
+      if (val === '') {
+        setManualPrice('');
+      }
     }
     if (manualError) {
       setManualError('');
@@ -315,8 +320,22 @@ export const BillingScreen = ({ route, navigation }) => {
       return;
     }
 
-    const parsedPrice = Number(manualPrice);
-    if (manualPrice.trim() === '' || Number.isNaN(parsedPrice) || parsedPrice < 0) {
+    const matchedProduct = selectedManualProduct;
+    const baseProductUnit = normalizeUnit(matchedProduct?.unit);
+    const resolvedUnit = normalizeUnit(manualUnit) || baseProductUnit || 'pcs';
+    const baseProductPrice = matchedProduct
+      ? Number(matchedProduct.sellingPrice) || 0
+      : Number(manualPrice);
+    const parsedPrice = matchedProduct
+      ? baseProductUnit
+        ? convertUnitPrice(baseProductPrice, baseProductUnit, resolvedUnit)
+        : baseProductPrice
+      : Number(manualPrice);
+
+    if (
+      !matchedProduct &&
+      (manualPrice.trim() === '' || Number.isNaN(parsedPrice) || parsedPrice < 0)
+    ) {
       setManualError(t('billing.errValidPrice'));
       return;
     }
@@ -327,14 +346,7 @@ export const BillingScreen = ({ route, navigation }) => {
       return;
     }
 
-    const matchedProduct = selectedManualProduct;
-    const baseProductUnit = normalizeUnit(matchedProduct?.unit);
-    const resolvedUnit = normalizeUnit(manualUnit) || baseProductUnit || 'pcs';
     const finalQty = isPieceUnit(resolvedUnit) ? Math.max(1, Math.round(parsedQty)) : parsedQty;
-    const baseProductPrice =
-      matchedProduct && baseProductUnit
-        ? Number(matchedProduct.sellingPrice) || parsedPrice
-        : parsedPrice;
 
     if (matchedProduct) {
       setCart(prevCart => {
@@ -703,6 +715,12 @@ export const BillingScreen = ({ route, navigation }) => {
     ]);
   };
 
+  const handleCloseManualModal = useCallback(() => {
+    setShowManualForm(false);
+    setManualError('');
+    setManualSuggestions([]);
+  }, []);
+
   // Navigate to dedicated payment screen
   const handleProceedToPayment = () => {
     if (cart.length === 0) {
@@ -743,14 +761,16 @@ export const BillingScreen = ({ route, navigation }) => {
               </View>
             </View>
 
-            <TouchableOpacity
-              style={[styles.scannerButton, shadows.button]}
-              onPress={() => setScannerVisible(true)}
-              activeOpacity={0.85}
-            >
-              <QrCode size={17} color={colors.textInverse} />
-              <Text style={styles.scannerButtonText}>{t('billing.scanProduct')}</Text>
-            </TouchableOpacity>
+            {cart.length > 0 && (
+              <TouchableOpacity
+                style={[styles.scannerButton, shadows.button]}
+                onPress={() => setScannerVisible(true)}
+                activeOpacity={0.85}
+              >
+                <QrCode size={17} color={colors.textInverse} />
+                <Text style={styles.scannerButtonText}>{t('billing.scanProduct')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Search Pill + Quick Toggle Row */}
@@ -848,135 +868,57 @@ export const BillingScreen = ({ route, navigation }) => {
         {/* Cart Item List */}
         <ScrollView
           style={styles.cartList}
-          contentContainerStyle={styles.cartListContent}
+          contentContainerStyle={[
+            styles.cartListContent,
+            cart.length === 0 && styles.emptyCartScrollContent,
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {(cart.length === 0 || showManualForm) && (
-            <Card style={styles.manualCard}>
-              {cart.length > 0 && (
-                <View style={styles.manualCardHeader}>
-                  <Text style={styles.manualCardTitle}>{t('billing.addManualTitle')}</Text>
-                  <TouchableOpacity
-                    style={styles.manualCloseButton}
-                    onPress={() => setShowManualForm(false)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    activeOpacity={0.75}
-                  >
-                    <X size={16} color={colors.textSecondary} />
-                  </TouchableOpacity>
+          {cart.length === 0 && (
+            <Card style={styles.startBillCard}>
+              <View style={styles.startBillIconCircle}>
+                <ReceiptText size={30} color={colors.primary} />
+                <View style={styles.startBillPlusBadge}>
+                  <Plus size={12} color={colors.textInverse} />
                 </View>
-              )}
-
-              {manualError ? (
-                <View style={styles.manualErrorBox}>
-                  <Text style={styles.manualErrorText}>{manualError}</Text>
-                </View>
-              ) : null}
-
-              <View style={styles.manualNameWrapper}>
-                <Input
-                  label={t('billing.productNameLabel')}
-                  placeholder={t('billing.productNamePlaceholder')}
-                  value={manualName}
-                  onChangeText={handleManualNameChange}
-                  onClear={() => handleManualNameChange('')}
-                />
-
-                {manualSuggestions.length > 0 && (
-                  <View style={[styles.manualSuggestionsDropdown, shadows.modal]}>
-                    <ScrollView
-                      nestedScrollEnabled
-                      keyboardShouldPersistTaps="handled"
-                      style={styles.manualSuggestionsScroll}
-                    >
-                      {manualSuggestions.map(item => {
-                        const productUnit = item.unit || 'pcs';
-                        const displayProductUnit = translateUnit(productUnit);
-                        return (
-                          <TouchableOpacity
-                            key={item.id}
-                            style={styles.searchResultRow}
-                            onPress={() => handleSelectManualProduct(item)}
-                          >
-                            <View style={styles.manualSuggestionInfo}>
-                              <Text style={styles.searchResultName} numberOfLines={1}>
-                                {item.name}
-                              </Text>
-                              <Text style={styles.searchResultMeta} numberOfLines={1}>
-                                {item.barcode ? `${item.barcode} • ` : ''}
-                                {translateCategory(item.category)} • {t('common.stock')}: {item.stockQuantity} {displayProductUnit}
-                              </Text>
-                            </View>
-                            <View style={styles.searchResultRight}>
-                              <Text style={styles.searchResultPrice}>
-                                ₹{Number(item.sellingPrice).toFixed(2)}
-                              </Text>
-                              <Text style={styles.searchResultUnit}>/ {displayProductUnit}</Text>
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                )}
               </View>
 
-              <View style={styles.manualRow}>
-                <Input
-                  label={t('billing.pricePerUnitLabel', { unit: translateUnit(manualUnit || 'pcs') })}
-                  placeholder={t('billing.pricePlaceholder')}
-                  value={manualPrice}
-                  onChangeText={updateManualField(setManualPrice)}
-                  keyboardType="decimal-pad"
-                  containerStyle={styles.manualPriceInput}
-                />
-                <Input
-                  label={
-                    isPieceUnit(manualUnit)
-                      ? t('billing.countLabel', { unit: translateUnit(manualUnit || 'pcs') })
-                      : t('billing.quantityLabel', { unit: translateUnit(manualUnit || 'pcs') })
-                  }
-                  placeholder={t('billing.quantityPlaceholder')}
-                  value={manualQty}
-                  onChangeText={handleManualQtyChange}
-                  keyboardType={isPieceUnit(manualUnit) ? 'number-pad' : 'decimal-pad'}
-                  containerStyle={styles.manualQtyInput}
-                />
-              </View>
+              <Text style={styles.startBillTitle}>{t('billing.startNewBillTitle')}</Text>
+              <Text style={styles.startBillSubtitle}>{t('billing.startNewBillDesc')}</Text>
 
-              <Text style={styles.manualUnitLabel}>
-                {t('billing.unitLabel')}
-                {selectedManualProduct?.unit
-                  ? t('billing.productUnitHint', { unit: translateUnit(selectedManualProduct.unit) })
-                  : t('billing.allUnitsHint')}
-              </Text>
-              <View style={styles.manualUnitRow}>
-                {availableManualUnits.map(u => {
-                  const active = manualUnit === u;
-                  console.log(u)
-                  const unitLabel = translateUnit(u) || getUnitChipLabel(u);
-                  return (
-                    <TouchableOpacity
-                      key={u}
-                      style={[styles.unitChip, active && styles.unitChipActive]}
-                      onPress={() => handleSelectManualUnit(u)}
-                    >
-                      <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
-                        {unitLabel}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <TouchableOpacity
+                style={[styles.startScanButton, shadows.button]}
+                onPress={() => setScannerVisible(true)}
+                activeOpacity={0.85}
+              >
+                <ScanLine size={18} color={colors.textInverse} />
+                <Text style={styles.startScanButtonText}>{t('billing.scanProduct')}</Text>
+              </TouchableOpacity>
 
-              <Button
-                title={t('billing.addToBill')}
-                onPress={handleAddManualItem}
-                variant="primary"
-                size="md"
-                icon={<Plus size={18} color={colors.textInverse} />}
-              />
+              <View style={styles.startSecondaryRow}>
+                <TouchableOpacity
+                  style={styles.startSecondaryBtnLeft}
+                  onPress={() => navigation.navigate('Products')}
+                  activeOpacity={0.8}
+                >
+                  <Package size={16} color={colors.text} />
+                  <Text style={styles.startSecondaryBtnText} numberOfLines={1}>
+                    {t('billing.browseProducts')}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.startSecondaryBtnRight}
+                  onPress={() => setShowManualForm(true)}
+                  activeOpacity={0.8}
+                >
+                  <Pencil size={15} color={colors.text} />
+                  <Text style={styles.startSecondaryBtnText} numberOfLines={1}>
+                    {t('billing.addManually')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </Card>
           )}
 
@@ -992,16 +934,14 @@ export const BillingScreen = ({ route, navigation }) => {
                 </View>
 
                 <View style={styles.cartHeaderActions}>
-                  {!showManualForm && (
-                    <TouchableOpacity
-                      style={styles.addManualBtn}
-                      onPress={() => setShowManualForm(true)}
-                      activeOpacity={0.75}
-                    >
-                      <Plus size={14} color={colors.primary} />
-                      <Text style={styles.addManualChipText}>{t('billing.addManually')}</Text>
-                    </TouchableOpacity>
-                  )}
+                  <TouchableOpacity
+                    style={styles.addManualBtn}
+                    onPress={() => setShowManualForm(true)}
+                    activeOpacity={0.75}
+                  >
+                    <Plus size={14} color={colors.primary} />
+                    <Text style={styles.addManualChipText}>{t('billing.addManually')}</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.clearAllBtn}
                     onPress={handleClearCart}
@@ -1143,19 +1083,36 @@ export const BillingScreen = ({ route, navigation }) => {
               })}
 
               {/* Dashed Scan or Search Prompt Banner */}
-              {!showManualForm && (
-                <TouchableOpacity
-                  style={styles.addMoreBannerBtn}
-                  onPress={() => setShowManualForm(true)}
-                  activeOpacity={0.8}
-                >
-                  <ShoppingCart size={18} color={colors.primaryHover} />
-                  <Text style={styles.addMoreBannerText}>{t('billing.addMoreBanner')}</Text>
-                </TouchableOpacity>
-              )}
+              <TouchableOpacity
+                style={styles.addMoreBannerBtn}
+                onPress={() => setShowManualForm(true)}
+                activeOpacity={0.8}
+              >
+                <ShoppingCart size={18} color={colors.primaryHover} />
+                <Text style={styles.addMoreBannerText}>{t('billing.addMoreBanner')}</Text>
+              </TouchableOpacity>
             </>
           )}
         </ScrollView>
+
+        {/* Initial Empty Bottom Bar */}
+        {cart.length === 0 && (
+          <View style={styles.emptyBottomSection}>
+            <View style={[styles.emptyBottomCard, shadows.card]}>
+              <View style={styles.emptyBottomTotalWrap}>
+                <Text style={styles.emptyBottomLabel}>{t('billing.totalPayableLabel')}</Text>
+                <Text style={styles.emptyBottomAmount}>₹0.00</Text>
+              </View>
+
+              <View style={styles.disabledProceedBtn}>
+                <Text style={styles.disabledProceedBtnText} numberOfLines={1}>
+                  {t('billing.proceedToPayment')}
+                </Text>
+                <ArrowRight size={17} color={colors.textSecondary} />
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Bottom Bill Summary Card + Action Pills */}
         {cart.length > 0 && (
@@ -1217,6 +1174,132 @@ export const BillingScreen = ({ route, navigation }) => {
             </View>
           </View>
         )}
+
+        {/* Add Product Manually Popup Modal */}
+        <Modal
+          visible={showManualForm}
+          onClose={handleCloseManualModal}
+          title={t('billing.addManualTitle')}
+          subtitle={t('billing.addManualSubtitle')}
+          footer={
+            <Button
+              title={t('billing.addToBill')}
+              onPress={handleAddManualItem}
+              variant="primary"
+              size="md"
+              icon={<Plus size={18} color={colors.textInverse} />}
+            />
+          }
+        >
+          <View>
+            {manualError ? (
+              <View style={styles.manualErrorBox}>
+                <Text style={styles.manualErrorText}>{manualError}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.manualNameWrapper}>
+              <Input
+                label={t('billing.productNameLabel')}
+                placeholder={t('billing.productNamePlaceholder')}
+                value={manualName}
+                onChangeText={handleManualNameChange}
+                onClear={() => handleManualNameChange('')}
+              />
+
+              {manualSuggestions.length > 0 && (
+                <View style={[styles.manualSuggestionsDropdown, shadows.modal]}>
+                  <ScrollView
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    style={styles.manualSuggestionsScroll}
+                  >
+                    {manualSuggestions.map(item => {
+                      const productUnit = item.unit || 'pcs';
+                      const displayProductUnit = translateUnit(productUnit);
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          style={styles.searchResultRow}
+                          onPress={() => handleSelectManualProduct(item)}
+                        >
+                          <View style={styles.manualSuggestionInfo}>
+                            <Text style={styles.searchResultName} numberOfLines={1}>
+                              {item.name}
+                            </Text>
+                            <Text style={styles.searchResultMeta} numberOfLines={1}>
+                              {item.barcode ? `${item.barcode} • ` : ''}
+                              {translateCategory(item.category)} • {t('common.stock')}: {item.stockQuantity} {displayProductUnit}
+                            </Text>
+                          </View>
+                          <View style={styles.searchResultRight}>
+                            <Text style={styles.searchResultPrice}>
+                              ₹{Number(item.sellingPrice).toFixed(2)}
+                            </Text>
+                            <Text style={styles.searchResultUnit}>/ {displayProductUnit}</Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.manualRow}>
+              <Input
+                label={t('billing.pricePerUnitLabel', { unit: translateUnit(manualUnit || 'pcs') })}
+                placeholder={t('billing.pricePlaceholder')}
+                value={manualPrice}
+                onChangeText={val => {
+                  if (!selectedManualProduct) {
+                    updateManualField(setManualPrice)(val);
+                  }
+                }}
+                editable={!selectedManualProduct}
+                suffix={selectedManualProduct ? <Lock size={14} color={colors.textMuted} /> : null}
+                keyboardType="decimal-pad"
+                containerStyle={styles.manualPriceInput}
+              />
+              <Input
+                label={
+                  isPieceUnit(manualUnit)
+                    ? t('billing.countLabel', { unit: translateUnit(manualUnit || 'pcs') })
+                    : t('billing.quantityLabel', { unit: translateUnit(manualUnit || 'pcs') })
+                }
+                placeholder={t('billing.quantityPlaceholder')}
+                value={manualQty}
+                onChangeText={handleManualQtyChange}
+                keyboardType={isPieceUnit(manualUnit) ? 'number-pad' : 'decimal-pad'}
+                containerStyle={styles.manualQtyInput}
+              />
+            </View>
+
+            <Text style={styles.manualUnitLabel}>
+              {t('billing.unitLabel')}
+              {selectedManualProduct?.unit
+                ? t('billing.productUnitHint', { unit: translateUnit(selectedManualProduct.unit) })
+                : t('billing.allUnitsHint')}
+            </Text>
+            <View style={styles.manualUnitRow}>
+              {availableManualUnits.map(u => {
+                const active = manualUnit === u;
+                const unitLabel = translateUnit(u) || getUnitChipLabel(u);
+                return (
+                  <TouchableOpacity
+                    key={u}
+                    style={[styles.unitChip, active && styles.unitChipActive]}
+                    onPress={() => handleSelectManualUnit(u)}
+                  >
+                    <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
+                      {unitLabel}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </Modal>
 
         {/* Paused Bills Modal */}
         <Modal
@@ -1467,59 +1550,154 @@ const styles = StyleSheet.create({
   cartListContent: {
     paddingBottom: spacing.xxxl,
   },
-  manualCard: {
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    borderRadius: radii.xl,
+  emptyCartScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingBottom: spacing.lg,
   },
-  manualCardHeader: {
+  startBillCard: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xxl,
+    borderRadius: radii.xxl,
+    borderColor: '#E5EFEA',
+    alignItems: 'center',
+  },
+  startBillIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+    position: 'relative',
+  },
+  startBillPlusBadge: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  startBillTitle: {
+    ...typography.h2,
+    color: colors.text,
+    fontSize: 21,
+    textAlign: 'center',
+    marginBottom: spacing.xs + 2,
+  },
+  startBillSubtitle: {
+    ...typography.body,
+    color: colors.textSecondary,
+    fontSize: 13.5,
+    textAlign: 'center',
+    lineHeight: 20,
+    maxWidth: 260,
+    marginBottom: spacing.xl,
+  },
+  startScanButton: {
+    width: '100%',
+    height: 50,
+    borderRadius: radii.full,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  startScanButtonText: {
+    ...typography.bodyBold,
+    color: colors.textInverse,
+    fontSize: 15,
+    marginLeft: spacing.sm,
+  },
+  startSecondaryRow: {
+    flexDirection: 'row',
+    width: '100%',
+  },
+  startSecondaryBtnLeft: {
+    flex: 1,
+    height: 44,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#DDE7E2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    marginRight: spacing.sm,
+  },
+  startSecondaryBtnRight: {
+    flex: 1,
+    height: 44,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#DDE7E2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  startSecondaryBtnText: {
+    ...typography.captionBold,
+    color: colors.text,
+    fontSize: 12.5,
+    marginLeft: 6,
+  },
+  emptyBottomSection: {
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  emptyBottomCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  manualCloseButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  manualHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  manualHeaderTextWrap: {
-    flex: 1,
-  },
-  manualIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.sm,
-    backgroundColor: colors.primarySubtle,
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.sm,
+    borderColor: '#E5EFEA',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  manualCardTitle: {
-    ...typography.h3,
-    color: colors.text,
-    fontSize: 16,
+  emptyBottomTotalWrap: {
+    marginRight: spacing.md,
   },
-  manualCardSubtitle: {
+  emptyBottomLabel: {
     ...typography.caption,
     color: colors.textSecondary,
-    marginTop: 2,
+    fontSize: 12,
   },
-  manualHideText: {
-    ...typography.captionBold,
+  emptyBottomAmount: {
+    ...typography.h2,
+    color: colors.text,
+    fontSize: 21,
+    marginTop: 1,
+  },
+  disabledProceedBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DCECE5',
+    borderRadius: radii.full,
+    height: 46,
+    paddingHorizontal: spacing.md,
+  },
+  disabledProceedBtnText: {
+    ...typography.bodyBold,
     color: colors.textSecondary,
-    paddingVertical: 4,
+    fontSize: 13.5,
+    marginRight: 6,
   },
   manualErrorBox: {
     backgroundColor: colors.dangerLight,
@@ -1571,8 +1749,7 @@ const styles = StyleSheet.create({
   manualUnitRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginBottom: spacing.lg,
-    gap: scaleToPixel(8)
+    gap: scaleToPixel(8),
   },
   unitChip: {
     alignItems: 'center',
@@ -1585,7 +1762,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.primaryBorder,
-    marginBottom: spacing.md,
   },
   unitChipActive: {
     backgroundColor: colors.primary,
